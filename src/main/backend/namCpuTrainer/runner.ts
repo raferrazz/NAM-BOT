@@ -29,6 +29,8 @@ export interface NamCpuTrainerProgressEvent {
   totalEpochs?: number | null
   /** The epoch number as printed for the model currently training. */
   localEpoch?: number
+  /** Wall-clock seconds the trainer reported for this epoch, when printed. */
+  epochSeconds?: number | null
   esr?: number | null
   newBest?: boolean
   submodelIndex?: number | null
@@ -478,6 +480,7 @@ export function runNamCpuTrainer(
           globalEpoch,
           localEpoch: update.epoch,
           totalEpochs: plan.totalPlannedEpochs,
+          epochSeconds: update.epochSeconds,
           esr: update.validationEsr,
           newBest: update.newBest,
           submodelIndex: plan.packed ? submodel.submodelIndex : null,

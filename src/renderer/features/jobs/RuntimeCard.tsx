@@ -28,6 +28,8 @@ import {
   formatPackedSubmodelMetricLabel,
   getBestEsrLabel,
   canExportTrainingModel,
+  getTrainingSpeedLabel,
+  getTrainingEtaLabel,
   QueueDisplayState
 } from './job-helpers'
 
@@ -261,6 +263,8 @@ export default function RuntimeCard({
   const collapsedSummaryItems = getCollapsedSummaryItems(runtime, presetName, nowMs)
   const artifactLinks = buildArtifactLinks(runtime, outputPath)
   const esrItems = buildRuntimeEsrItems(runtime)
+  const trainingSpeedLabel = (runtime.status === 'running' || runtime.status === 'stopping') ? getTrainingSpeedLabel(runtime) : null
+  const trainingEtaLabel = (runtime.status === 'running' || runtime.status === 'stopping') ? getTrainingEtaLabel(runtime) : null
   const hasPrimaryActions = (displayState === 'Queued' && onUnqueue)
     || (displayState === 'Running' && stopAction)
     || (isSuccessfulDisplay && outputPath)
@@ -329,8 +333,13 @@ export default function RuntimeCard({
               <div className="training-progress-bar" aria-hidden="true">
                 <span style={{ width: `${progressPercent}%` }} />
               </div>
-              <div className="training-progress-meta">
+              <div className="training-progress-meta"
+                title={trainingEtaLabel?.toSafetyCap
+                  ? 'Time until the safety cap at the current speed. Auto-convergence runs usually stop earlier, as soon as every model settles.'
+                  : 'Estimated time until the final epoch at the current speed.'}>
                 <span>{`${Math.round(progressPercent)}% ${convergenceMode ? 'of safety limit' : 'complete'}`}</span>
+                {trainingSpeedLabel && <span>{trainingSpeedLabel}</span>}
+                {trainingEtaLabel && <span>{`≈ ${trainingEtaLabel.value} ${trainingEtaLabel.toSafetyCap ? 'to safety limit' : 'left'}`}</span>}
               </div>
             </div>
           )}

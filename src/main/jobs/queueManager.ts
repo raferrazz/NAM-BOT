@@ -1,4 +1,5 @@
 import { type TrainingReportData, type TrainingReportFormat, type TrainingReportResult } from '../../shared/training-report'
+import { formatDurationCompact } from '../../shared/duration'
 import { buildRuntimeTrainingReport as buildTrainingReportData } from '../reports/report-data'
 import { normalizeTrainingExportEvidence } from '../reports/report-evidence'
 import { EventEmitter } from 'events'
@@ -426,17 +427,64 @@ function readConfirmedTrainingMetadata(runtime: JobRuntimeState): ConfirmedNamTr
   return trainingMetadata
 }
 
-function buildStructuredProgressLine(progress: JobTerminalProgress): string | null {
+export function buildStructuredProgressLine(progress: JobTerminalProgress): string | null {
+  const speedSuffix = formatProgressSpeedSuffix(progress)
   if (progress.currentEpoch && progress.totalEpochs && progress.currentBatch && progress.totalBatches) {
-    return `Epoch ${progress.currentEpoch} of ${progress.totalEpochs} - batch ${progress.currentBatch}/${progress.totalBatches}`
+    return `Epoch ${progress.currentEpoch} of ${progress.totalEpochs} - batch ${progress.currentBatch}/${progress.totalBatches}${speedSuffix}`
   }
   if (progress.currentEpoch && progress.totalEpochs) {
-    return `Epoch ${progress.currentEpoch} of ${progress.totalEpochs}`
+    return `Epoch ${progress.currentEpoch} of ${progress.totalEpochs}${speedSuffix}`
   }
   if (progress.currentBatch && progress.totalBatches) {
-    return `Batch ${progress.currentBatch}/${progress.totalBatches}`
+    return `Batch ${progress.currentBatch}/${progress.totalBatches}${speedSuffix}`
   }
   return null
+}
+
+/** Smoothing factor for the per-epoch speed estimate: high enough to track
+ * device or model-size changes within a few epochs, low enough that one slow
+ * epoch (background scan, validation overlap) does not swing the ETA. */
+const SPEED_EMA_ALPHA = 0.25
+
+export function updateSecondsPerEpoch(progress: JobTerminalProgress, epochSeconds: number): void {
+  if (!Number.isFinite(epochSeconds) || epochSeconds <= 0) {
+    return
+  }
+  const previous = progress.secondsPerEpoch
+  progress.secondsPerEpoch = previous == null || previous <= 0
+    ? epochSeconds
+    : previous + SPEED_EMA_ALPHA * (epochSeconds - previous)
+  refreshEtaSeconds(progress)
+}
+
+/** Recompute the ETA from the stored epoch counter, speed and batch fraction. */
+export function refreshEtaSeconds(progress: JobTerminalProgress): void {
+  if (progress.currentEpoch == null || progress.totalEpochs == null || progress.totalEpochs <= 0
+    || progress.secondsPerEpoch == null || progress.secondsPerEpoch <= 0) {
+    return
+  }
+  const batchFraction = progress.currentBatch != null && progress.totalBatches != null && progress.totalBatches > 0
+    ? Math.min(1, Math.max(0, progress.currentBatch / progress.totalBatches))
+    : 1
+  // Native epoch lines arrive when the epoch completes, so without batch info
+  // the fraction is a full epoch; the Conda progress bar reports the in-flight
+  // batch, which the same formula turns into a fractional epoch.
+  const completedEpochs = Math.max(0, progress.currentEpoch - 1) + batchFraction
+  const remainingEpochs = Math.max(0, progress.totalEpochs - completedEpochs)
+  progress.etaSeconds = Math.round(remainingEpochs * progress.secondsPerEpoch)
+}
+
+function formatProgressSpeedSuffix(progress: JobTerminalProgress): string {
+  const parts: string[] = []
+  if (progress.secondsPerEpoch != null && progress.secondsPerEpoch > 0) {
+    parts.push(progress.secondsPerEpoch < 10
+      ? `${progress.secondsPerEpoch.toFixed(2).replace(/\.?0+$/, '')} s/epoch`
+      : `${Math.round(progress.secondsPerEpoch)} s/epoch`)
+  }
+  if (progress.etaSeconds != null && progress.etaSeconds > 0) {
+    parts.push(`about ${formatDurationCompact(progress.etaSeconds)} left`)
+  }
+  return parts.length > 0 ? ` (${parts.join(', ')})` : ''
 }
 
 function computeOverallProgressPercent(progress: JobTerminalProgress): number | null {
@@ -895,7 +943,9 @@ function normalizeProgress(value: unknown): JobTerminalProgress | undefined {
     totalBatches: typeof candidate.totalBatches === 'number' ? candidate.totalBatches : null,
     percent: typeof candidate.percent === 'number' ? candidate.percent : null,
     elapsed: typeof candidate.elapsed === 'string' ? candidate.elapsed : null,
-    rate: typeof candidate.rate === 'string' ? candidate.rate : null
+    rate: typeof candidate.rate === 'string' ? candidate.rate : null,
+    secondsPerEpoch: typeof candidate.secondsPerEpoch === 'number' && candidate.secondsPerEpoch > 0 ? candidate.secondsPerEpoch : null,
+    etaSeconds: typeof candidate.etaSeconds === 'number' && candidate.etaSeconds >= 0 ? candidate.etaSeconds : null
   }
 }
 
@@ -1903,6 +1953,13 @@ export class QueueManager extends EventEmitter {
     if (timingMatch) {
       progress.elapsed = timingMatch[1]
       progress.rate = timingMatch[3].trim()
+      // Lightning's rate counts batches (iterations) per second, so a full
+      // epoch takes totalBatches / rate seconds; with that speed the ETA
+      // follows from the epoch counter and the in-flight batch fraction.
+      const iterationsPerSecond = Number.parseFloat(progress.rate)
+      if (Number.isFinite(iterationsPerSecond) && iterationsPerSecond > 0 && progress.totalBatches != null && progress.totalBatches > 0) {
+        updateSecondsPerEpoch(progress, progress.totalBatches / iterationsPerSecond)
+      }
     }
 
     runtime.terminalProgress = progress
@@ -1940,6 +1997,11 @@ export class QueueManager extends EventEmitter {
             latestStructuredLine: structured
           }
         }
+      }
+      if (event.epochSeconds != null) {
+        updateSecondsPerEpoch(progress, event.epochSeconds)
+      } else {
+        refreshEtaSeconds(progress)
       }
       if (event.esr != null && event.newBest) {
         const submodelLabel = event.submodelName ? ` (${event.submodelName})` : ''

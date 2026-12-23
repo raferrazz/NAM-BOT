@@ -91,7 +91,7 @@ function TrainingReport({ data, image }: { data: TrainingReportData; image: bool
     </div>}
     <footer className="report-footer">
       <p>Created with <strong>NAM-BOT</strong> — Neural Amp Modeler Training Manager</p>
-      {image ? <p className="report-project-url">github.com/rafoooooooo/nam-bot</p> : <nav aria-label="NAM-BOT project">
+      {image ? <p className="report-project-url">github.com/rafoooooooo/nam-bot · NAM-BOT {data.appVersion}</p> : <nav aria-label="NAM-BOT project">
         <a href="https://github.com/rafoooooooo/nam-bot" target="_blank" rel="noopener noreferrer">NAM-BOT GitHub ↗</a>
       </nav>}
     </footer>

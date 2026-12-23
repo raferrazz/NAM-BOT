@@ -143,6 +143,12 @@ export interface NamCpuTrainerReleaseInfo {
   errorMessage: string | null
 }
 
+export interface NamCpuTrainerInstalledVersion {
+  checkedAt: string
+  path: string | null
+  version: string | null
+}
+
 export interface NamCpuTrainerDownloadProgress {
   phase: 'checking' | 'downloading' | 'extracting' | 'verifying' | 'done' | 'error'
   version: string | null

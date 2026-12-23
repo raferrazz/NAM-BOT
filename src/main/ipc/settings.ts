@@ -11,6 +11,7 @@ import {
 } from '../backend/adapter'
 import {
   discoverNamCpuTrainerBinary,
+  getNamCpuTrainerVersion,
   resolveNamCpuTrainerBinaryPath,
   verifyNamCpuTrainerBinary
 } from '../backend/namCpuTrainer/binary'
@@ -206,6 +207,22 @@ export function setupIpcHandlers(): void {
         gpuCheck: { ran: false, ok: null, gpuAvailable: null, gpuName: null, output: '', errorMessage: null },
         errorMessage: error instanceof Error ? error.message : 'The verification failed.'
       }
+    }
+  })
+
+  ipcMain.handle('settings:getNamCpuTrainerVersion', async (): Promise<{ checkedAt: string, path: string | null, version: string | null }> => {
+    try {
+      const settings: AppSettings = cachedSettings || loadSettings()
+      cachedSettings = settings
+      const binaryPath = resolveNamCpuTrainerBinaryPath(settings)
+      return {
+        checkedAt: new Date().toISOString(),
+        path: binaryPath,
+        version: binaryPath ? await getNamCpuTrainerVersion(binaryPath) : null
+      }
+    } catch (error) {
+      log.error('Failed to read the nam-cpu-trainer version:', error)
+      return { checkedAt: new Date().toISOString(), path: null, version: null }
     }
   })
 

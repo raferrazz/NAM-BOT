@@ -244,7 +244,7 @@ Finished Jobs cards also have **Save Report**. Choose PNG or HTML and a destinat
 
 ## Watch training
 
-Collapsed cards show progress, the primary ESR, elapsed time, and state-specific information. NAM-BOT does not display a remaining-time estimate. **Show Details** opens training facts, the ESR comparison, history, and available artifacts.
+Collapsed cards show progress, the primary ESR, elapsed time, and state-specific information. While a measurable per-epoch speed exists, they also show the rolling training speed and an estimated time to finish; auto-convergence runs count that estimate to their safety cap, because convergence can stop them sooner. **Show Details** opens training facts, the ESR comparison, history, and available artifacts.
 
 For packed models, the largest exported tier supplies the headline ESR, filename ESR suffix, and primary training metadata when packed metrics are available. The comparison lists each tier separately. The aggregate sum of packed ESR values is not used as the headline.
 

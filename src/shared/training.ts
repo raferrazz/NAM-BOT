@@ -37,6 +37,14 @@ export interface JobTerminalProgress {
   elapsed?: string | null
   rate?: string | null
   percent?: number | null
+  /** Rolling seconds per epoch (exponential moving average), when measurable. */
+  secondsPerEpoch?: number | null
+  /**
+   * Estimated seconds until the run reaches its total epoch target. For
+   * auto-convergence runs the target is the safety cap, so the real run often
+   * finishes sooner; the UI labels this accordingly.
+   */
+  etaSeconds?: number | null
 }
 
 export interface JobDeviceSummary {

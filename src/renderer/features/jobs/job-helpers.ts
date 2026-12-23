@@ -6,6 +6,7 @@ import {
 } from '../../state/types'
 
 import { CONVERGENCE_LABELS, convergenceCompletionLabel } from '../../../shared/convergence'
+import { formatDurationCompact } from '../../../shared/duration'
 import type { JobTrainingTarget } from '../../../shared/training'
 
 export function isUncappedConvergence(runtime: JobRuntimeState): boolean {
@@ -418,17 +419,37 @@ export function getCollapsedSummaryItems(
         ...(getRuntimeLane(runtime) === 'colab' ? [] : [{ label: 'Device', value: getDetailedDeviceLabel(runtime) }]),
         { label: 'Epochs', value: epochs }
       ]
-    case 'running':
-      return [
+    case 'running': {
+      const items: CollapsedSummaryItem[] = [
         { label: progressStat.label, value: progressStat.value },
         { label: 'Elapsed', value: elapsed || 'Calculating...' }
       ]
-    case 'stopping':
-      return [
+      const speedLabel = getTrainingSpeedLabel(runtime)
+      const etaLabel = getTrainingEtaLabel(runtime)
+      if (speedLabel) {
+        items.push({ label: 'Speed', value: speedLabel })
+      }
+      if (etaLabel) {
+        items.push({ label: 'ETA', value: `${etaLabel.value} ${etaLabel.toSafetyCap ? 'to cap' : 'left'}` })
+      }
+      return items
+    }
+    case 'stopping': {
+      const items: CollapsedSummaryItem[] = [
         { label: progressStat.label, value: progressStat.value },
         { label: 'Elapsed', value: elapsed || 'Calculating...' },
         { label: 'Stopped', value: getStopModeLabel(runtime) }
       ]
+      const speedLabel = getTrainingSpeedLabel(runtime)
+      const etaLabel = getTrainingEtaLabel(runtime)
+      if (speedLabel) {
+        items.push({ label: 'Speed', value: speedLabel })
+      }
+      if (etaLabel) {
+        items.push({ label: 'ETA', value: `${etaLabel.value} ${etaLabel.toSafetyCap ? 'to cap' : 'left'}` })
+      }
+      return items
+    }
     case 'finalizing':
       return [{ label: 'Preset', value: presetName }, { label: 'Status', value: 'Finalizing artifacts' }]
     case 'succeeded':
@@ -538,6 +559,36 @@ export function getTrainingSecondaryStat(runtime: JobRuntimeState): { label: str
   return {
     label: 'Status',
     value: runtime.status === 'succeeded' ? 'Completed' : runtime.status === 'canceled' ? 'Stopped' : 'In progress'
+  }
+}
+
+/** "1.05 s/epoch" style speed label from the rolling estimate, when measurable. */
+export function getTrainingSpeedLabel(runtime: JobRuntimeState): string | null {
+  const seconds = runtime.terminalProgress?.secondsPerEpoch
+  if (seconds == null || seconds <= 0) {
+    return null
+  }
+  return seconds < 10
+    ? `${seconds.toFixed(2).replace(/\.?0+$/, '')} s/epoch`
+    : `${Math.round(seconds)} s/epoch`
+}
+
+/**
+ * Time-until-finished label. For auto-convergence runs the estimate counts to
+ * the safety cap, because the true stopping epoch is unknowable; the wording
+ * says so and the tooltip should explain that convergence usually ends runs
+ * earlier.
+ */
+export function getTrainingEtaLabel(runtime: JobRuntimeState): { value: string, toSafetyCap: boolean } | null {
+  const etaSeconds = runtime.terminalProgress?.etaSeconds
+  if (etaSeconds == null || etaSeconds <= 0) {
+    return null
+  }
+  const policy = runtime.convergence?.policy ?? runtime.frozenJob.stopping
+  const toSafetyCap = policy?.mode === 'convergence'
+  return {
+    value: formatDurationCompact(etaSeconds),
+    toSafetyCap
   }
 }
 

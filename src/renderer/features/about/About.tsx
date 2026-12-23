@@ -163,7 +163,7 @@ function createBootSequence(updateStatus: UpdateStatus): BootSequenceItem[] {
         { text: ' (GPL-3.0) powers the native engine; NAM-BOT downloads it separately and never bundles it.' }
       ]
     },
-    { type: 'text', content: 'NAM-BOT is licensed under MIT. © 2026 Dave Otero; fork changes © 2026 rafoooooooo.' },
+    { type: 'text', content: 'NAM-BOT is licensed under MIT. © 2026 Dave Otero. Fork changes: same MIT license, at github.com/rafoooooooo/nam-bot.' },
     { type: 'break' }
   ]
 }

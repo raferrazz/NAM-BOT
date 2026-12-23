@@ -1,5 +1,29 @@
 # What's new in NAM-BOT
 
+## 0.8.1
+
+A refinement pass on the 0.8.0 native engine release: live speed and time estimates while training, a trainer update hint in Settings, and fork-identity cleanup in the license and exported reports.
+
+### Speed and time estimates while training
+
+Job cards now show how fast training runs and roughly how much time remains. The native engine reads the per-epoch timing nam-cpu-trainer prints on every epoch line, and the Conda engine derives it from PyTorch Lightning's iteration rate — no configuration needed.
+
+- The progress line under a running job reads like `32% of safety limit · 1.05 s/epoch · ≈ 16 min to safety limit`.
+- The collapsed card summary gains **Speed** and **ETA** entries while a run is active.
+- Auto-convergence runs count the estimate to the safety cap and say so, because convergence can stop the run earlier; hover the estimate for the explanation.
+
+### Know when your trainer has an update
+
+Settings → Backend now reads the installed nam-cpu-trainer version (a quick `--version` probe, no GPU check) and shows it beside the latest GitHub release. When a newer release exists, a hint next to **Download & Install** says so — updating never disturbs your saved tuning results.
+
+### Reports that say where they came from
+
+Exported training report images now end with `github.com/rafoooooooo/nam-bot · NAM-BOT 0.8.1`, so anyone looking at a shared image can trace the app build and repository behind it. Images exported by earlier builds keep their original footer; re-export from 0.8.1 to refresh one.
+
+### License cleanup
+
+The fork no longer adds a personal copyright line. LICENSE.md keeps Dave Otero's original MIT notice and releases this fork's changes under the same license, pointing to the fork repository instead of naming its owner. The About screen's license notice matches.
+
 ## 0.8.0
 
 This is the first release of the nam-cpu-trainer fork: NAM-BOT with a **native training engine** alongside the original Conda/PyTorch one. See the [changelog](CHANGELOG.md) for individual fixes and the [README](README.md) to get started.

@@ -1,6 +1,6 @@
 # NAM-BOT guides
 
-If this is your first time training locally, start with [Set up NAM-BOT](setup-guide.md). The quickest path is the built-in **nam-cpu-trainer** engine — no Conda or Python needed; the guide also covers the Conda/PyTorch engine for LSTM presets and anything else Python-based. The [project README](../README.md) gives a shorter introduction; [What's new](../WHATS_NEW.md) walks through the changes in 0.8.0.
+If this is your first time training locally, start with [Set up NAM-BOT](setup-guide.md). The quickest path is the built-in **nam-cpu-trainer** engine — no Conda or Python needed; the guide also covers the Conda/PyTorch engine for LSTM presets and anything else Python-based. The [project README](../README.md) gives a shorter introduction; [What's new](../WHATS_NEW.md) walks through the changes in 0.8.1.
 
 ## Train and manage models
 

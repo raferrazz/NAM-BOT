@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { compareAppVersions } from './version'
+import { compareAppVersions, compareVersionStrings } from './version'
 
 describe('compareAppVersions', () => {
   it('treats a stable release as newer than its release candidates', () => {
@@ -23,5 +23,14 @@ describe('compareAppVersions', () => {
   it('keeps normal patch releases ordered after stable releases', () => {
     expect(compareAppVersions('0.6.1', '0.6.0')).toBeGreaterThan(0)
     expect(compareAppVersions('0.5.1', '0.6.0')).toBeLessThan(0)
+  })
+})
+
+describe('compareVersionStrings', () => {
+  it('orders dotted trainer versions numerically across segment widths', () => {
+    expect(compareVersionStrings('0.10.0', '0.9.1')).toBe(1)
+    expect(compareVersionStrings('0.4.0', '0.4.0')).toBe(0)
+    expect(compareVersionStrings('0.3.9', '0.4.0')).toBe(-1)
+    expect(compareVersionStrings('1.0.0', '0.9.9')).toBe(1)
   })
 })

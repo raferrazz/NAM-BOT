@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import { areDesktopNotificationsAvailable, MACOS_NOTIFICATIONS_UNAVAILABLE } from '../../../shared/notifications'
-import { useAppStore, AppSettings, NamCpuTrainerBinaryCheckResult, NamCpuTrainerDownloadProgress, NamCpuTrainerReleaseInfo, NamCpuTrainerSetupResult, NamCpuTrainerTuneResult, NamCpuTrainerTuneOutputEvent } from '../../state/store'
+import { compareVersionStrings } from '../../../shared/version'
+import { useAppStore, AppSettings, NamCpuTrainerBinaryCheckResult, NamCpuTrainerDownloadProgress, NamCpuTrainerInstalledVersion, NamCpuTrainerReleaseInfo, NamCpuTrainerSetupResult, NamCpuTrainerTuneResult, NamCpuTrainerTuneOutputEvent } from '../../state/store'
 import { formatPresetArchitectureTag } from '../../state/types'
 import WorkspaceToolbar from '../../components/WorkspaceToolbar'
 import PropertySheet, { PropertySection } from '../../components/PropertySheet'
@@ -41,6 +42,7 @@ export default function Settings() {
   const [isVerifyingNamCpuTrainer, setIsVerifyingNamCpuTrainer] = useState(false)
   const [namCpuTrainerDiscoveryError, setNamCpuTrainerDiscoveryError] = useState<string | null>(null)
   const [namCpuTrainerReleaseInfo, setNamCpuTrainerReleaseInfo] = useState<NamCpuTrainerReleaseInfo | null>(null)
+  const [namCpuTrainerInstalled, setNamCpuTrainerInstalled] = useState<NamCpuTrainerInstalledVersion | null>(null)
   const [namCpuTrainerDownloadProgress, setNamCpuTrainerDownloadProgress] = useState<NamCpuTrainerDownloadProgress | null>(null)
   const [isDownloadingNamCpuTrainer, setIsDownloadingNamCpuTrainer] = useState(false)
   const [namCpuTrainerDownloadError, setNamCpuTrainerDownloadError] = useState<string | null>(null)
@@ -195,6 +197,25 @@ export default function Settings() {
       canceled = true
     }
   }, [localSettings?.trainingBackend, namCpuTrainerReleaseInfo])
+
+  useEffect(() => {
+    if (localSettings?.trainingBackend !== 'nam-cpu-trainer') {
+      return
+    }
+    let canceled = false
+    // A cheap --version read (no GPU check) so the installed trainer version
+    // and any update hint stay current as the path changes or after installs.
+    window.namBot.settings.getNamCpuTrainerVersion()
+      .then((info) => {
+        if (!canceled) {
+          setNamCpuTrainerInstalled(info as NamCpuTrainerInstalledVersion)
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      canceled = true
+    }
+  }, [localSettings?.trainingBackend, localSettings?.namCpuTrainerPath, isDownloadingNamCpuTrainer])
 
   useEffect(() => {
     const unsubscribe = window.namBot.events.onNamCpuTrainerDownloadProgress((progress) => {
@@ -390,10 +411,20 @@ export default function Settings() {
                   <p className="property-hint">
                     Leave empty to use the nam-cpu-trainer found on PATH, or click Download &amp; Install to fetch the latest
                     official release from GitHub automatically (nam-cpu-trainer is GPL-3.0 software by Mike Oliphant).
+                    {namCpuTrainerInstalled?.version
+                      ? ` Installed: v${namCpuTrainerInstalled.version}.`
+                      : ''}
                     {namCpuTrainerReleaseInfo?.checkStatus === 'ok' && namCpuTrainerReleaseInfo.version
                       ? ` Latest release: v${namCpuTrainerReleaseInfo.version}${namCpuTrainerReleaseInfo.assetSizeBytes != null ? ` (${Math.round(namCpuTrainerReleaseInfo.assetSizeBytes / (1024 * 1024))} MiB download)` : ''}.`
                       : ''}
                   </p>
+                  {namCpuTrainerInstalled?.version && namCpuTrainerReleaseInfo?.checkStatus === 'ok' && namCpuTrainerReleaseInfo.version
+                    && compareVersionStrings(namCpuTrainerInstalled.version, namCpuTrainerReleaseInfo.version) < 0 && (
+                    <p className="property-hint" role="status" style={{ color: 'var(--neon-gold)' }}>
+                      nam-cpu-trainer v{namCpuTrainerReleaseInfo.version} is available. Press Download &amp; Install to update,
+                      then run "Tune for this computer" once so Auto device mode uses fresh measurements.
+                    </p>
+                  )}
                 </div>
               </div>
 

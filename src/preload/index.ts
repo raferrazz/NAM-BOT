@@ -42,6 +42,7 @@ export interface NamBotApi {
     discoverNamCpuTrainer: () => Promise<unknown>
     verifyNamCpuTrainer: (binaryPath: string | null) => Promise<unknown>
     chooseNamCpuTrainerPath: () => Promise<string | null>
+    getNamCpuTrainerVersion: () => Promise<unknown>
     getNamCpuTrainerReleaseInfo: () => Promise<unknown>
     downloadNamCpuTrainer: () => Promise<unknown>
     runNamCpuTrainerTune: () => Promise<unknown>
@@ -166,6 +167,7 @@ const api: NamBotApi = {
     discoverNamCpuTrainer: () => invoke('settings:discoverNamCpuTrainer'),
     verifyNamCpuTrainer: (binaryPath) => invoke('settings:verifyNamCpuTrainer', binaryPath),
     chooseNamCpuTrainerPath: () => invoke('settings:chooseNamCpuTrainerPath'),
+    getNamCpuTrainerVersion: () => invoke('settings:getNamCpuTrainerVersion'),
     getNamCpuTrainerReleaseInfo: () => invoke('settings:getNamCpuTrainerReleaseInfo'),
     downloadNamCpuTrainer: () => invoke('settings:downloadNamCpuTrainer'),
     runNamCpuTrainerTune: () => invoke('settings:runNamCpuTrainerTune')

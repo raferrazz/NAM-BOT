@@ -246,10 +246,12 @@ describe('runNamCpuTrainer', () => {
     expect(existsSync(join(harness.workspaceDir, 'training-controls', 'ready.json'))).toBe(true)
     expect(existsSync(join(harness.workspaceDir, 'nam-cpu-trainer-stop.flag'))).toBe(false)
 
-    // Structured progress carried global epochs and both submodels.
+    // Structured progress carried global epochs and both submodels, plus the
+    // per-epoch timing the trainer prints (feeding the speed/ETA estimate).
     const epochEvents = harness.progress.filter((event) => event.type === 'epoch')
     expect(epochEvents).toHaveLength(6)
     expect(epochEvents[5]).toMatchObject({ globalEpoch: 6, localEpoch: 3, submodelIndex: 1 })
+    expect(epochEvents.every((event) => event.epochSeconds === 0.05)).toBe(true)
     const submodelEvents = harness.progress.filter((event) => event.type === 'submodel')
     expect(submodelEvents).toHaveLength(2)
   }, 30_000)

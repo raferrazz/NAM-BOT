@@ -54,7 +54,8 @@ vi.mock('../backend/adapter', () => {
 
 import { defaultSettings } from '../types'
 import { DEFAULT_PRESET_ID, defaultJobSpec, type JobRuntimeState, type JobSpec } from '../types/jobs'
-import { QueueManager, parseEpochProgressLine } from './queueManager'
+import type { JobTerminalProgress } from '../../shared/training'
+import { QueueManager, parseEpochProgressLine, updateSecondsPerEpoch, refreshEtaSeconds, buildStructuredProgressLine } from './queueManager'
 import { createTrainingPreset } from '../../shared/training'
 import { deleteTrainingPreset, saveTrainingPreset } from '../persistence/presetStore'
 import type { RunHooks } from '../backend/adapter'
@@ -1279,5 +1280,57 @@ describe('epoch progress parsing', () => {
       .toMatchObject({ epochIndex: 12, totalEpochs: 100, currentBatch: 3, totalBatches: 12 })
     expect(parseEpochProgressLine('Epoch 5: 100%|██████████| 20/20 [00:03<00:00]', 200))
       .toMatchObject({ currentEpoch: 6, totalEpochs: 200, currentBatch: 20, totalBatches: 20 })
+  })
+})
+
+describe('training speed and ETA estimates', () => {
+  it('seeds the rolling speed with the first epoch and smooths later epochs', () => {
+    const progress: JobTerminalProgress = {}
+    updateSecondsPerEpoch(progress, 2)
+    expect(progress.secondsPerEpoch).toBe(2)
+    updateSecondsPerEpoch(progress, 4)
+    // 2 + 0.25 * (4 - 2) = 2.5
+    expect(progress.secondsPerEpoch).toBeCloseTo(2.5)
+    updateSecondsPerEpoch(progress, 1)
+    expect(progress.secondsPerEpoch).toBeCloseTo(2.125)
+  })
+
+  it('ignores invalid epoch timings', () => {
+    const progress: JobTerminalProgress = { secondsPerEpoch: 3 }
+    updateSecondsPerEpoch(progress, 0)
+    updateSecondsPerEpoch(progress, Number.NaN)
+    updateSecondsPerEpoch(progress, -1)
+    expect(progress.secondsPerEpoch).toBe(3)
+  })
+
+  it('estimates the ETA from completed epochs for native lines without batch data', () => {
+    const progress: JobTerminalProgress = { currentEpoch: 100, totalEpochs: 1000, secondsPerEpoch: 1.5 }
+    refreshEtaSeconds(progress)
+    // Native epoch lines arrive once the epoch finishes: 900 epochs remain.
+    expect(progress.etaSeconds).toBe(1350)
+  })
+
+  it('accounts for the in-flight batch fraction on Conda progress lines', () => {
+    const progress: JobTerminalProgress = { currentEpoch: 100, totalEpochs: 1000, currentBatch: 30, totalBatches: 100, secondsPerEpoch: 2 }
+    refreshEtaSeconds(progress)
+    // 99 completed epochs plus 30% of the current one leaves 900.7 epochs.
+    expect(progress.etaSeconds).toBe(1801)
+  })
+
+  it('keeps the last estimate when speed or totals are missing and clamps finished runs', () => {
+    const progress: JobTerminalProgress = { currentEpoch: 1000, totalEpochs: 1000, secondsPerEpoch: 1, etaSeconds: 50 }
+    refreshEtaSeconds(progress)
+    expect(progress.etaSeconds).toBe(0)
+    const partial: JobTerminalProgress = { currentEpoch: 10, secondsPerEpoch: 1 }
+    refreshEtaSeconds(partial)
+    expect(partial.etaSeconds).toBeUndefined()
+  })
+
+  it('appends speed and ETA to the structured progress line', () => {
+    const progress: JobTerminalProgress = {
+      currentEpoch: 42, totalEpochs: 500, secondsPerEpoch: 1.05, etaSeconds: 481
+    }
+    expect(buildStructuredProgressLine(progress)).toBe('Epoch 42 of 500 (1.05 s/epoch, about 8 min left)')
+    expect(buildStructuredProgressLine({ currentEpoch: 42, totalEpochs: 500 })).toBe('Epoch 42 of 500')
   })
 })

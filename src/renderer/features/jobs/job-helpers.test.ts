@@ -8,7 +8,9 @@ import {
   getElapsedLabel,
   getStatusSentence,
   getStopActionState,
-  getPrimaryPackedSubmodel
+  getPrimaryPackedSubmodel,
+  getTrainingSpeedLabel,
+  getTrainingEtaLabel
 } from './job-helpers'
 import { getProgressPercent, getProgressHeadline, getPlannedEpochsLabel } from './job-helpers'
 
@@ -115,7 +117,7 @@ describe('getElapsedLabel', () => {
 })
 
 describe('getCollapsedSummaryItems', () => {
-  it('does not include unreliable remaining time estimates for running jobs', () => {
+  it('omits speed and ETA while no measurable per-epoch speed exists', () => {
     const runtime = buildRuntime({
       startedAt: '2026-05-11T11:59:00.000Z',
       terminalProgress: {
@@ -131,6 +133,48 @@ describe('getCollapsedSummaryItems', () => {
       { label: 'Progress', value: '50%' },
       { label: 'Elapsed', value: '1:00' }
     ])
+    expect(getTrainingSpeedLabel(runtime)).toBeNull()
+    expect(getTrainingEtaLabel(runtime)).toBeNull()
+  })
+
+  it('shows the measured speed and an ETA to the safety cap for auto-convergence runs', () => {
+    const runtime = buildRuntime({
+      startedAt: '2026-05-11T11:30:00.000Z',
+      frozenJob: { ...buildFrozenJob(), stopping: { mode: 'convergence', level: 'balanced', maxEpochs: 2000 } },
+      terminalProgress: {
+        currentEpoch: 500,
+        totalEpochs: 2000,
+        percent: 25,
+        secondsPerEpoch: 1.25,
+        etaSeconds: 1875
+      }
+    })
+
+    expect(getTrainingSpeedLabel(runtime)).toBe('1.25 s/epoch')
+    expect(getTrainingEtaLabel(runtime)).toEqual({ value: '31 min', toSafetyCap: true })
+    expect(getCollapsedSummaryItems(runtime, 'A2 Standard', nowMs)).toEqual([
+      { label: 'Progress', value: '25%' },
+      { label: 'Elapsed', value: '30:00' },
+      { label: 'Speed', value: '1.25 s/epoch' },
+      { label: 'ETA', value: '31 min to cap' }
+    ])
+  })
+
+  it('labels the ETA as time left for fixed-epoch runs and rounds slow epochs', () => {
+    const runtime = buildRuntime({
+      status: 'stopping',
+      stopMode: 'graceful',
+      terminalProgress: {
+        currentEpoch: 10,
+        totalEpochs: 100,
+        secondsPerEpoch: 12.4,
+        etaSeconds: 1116
+      }
+    })
+
+    expect(getTrainingSpeedLabel(runtime)).toBe('12 s/epoch')
+    expect(getTrainingEtaLabel(runtime)).toEqual({ value: '19 min', toSafetyCap: false })
+    expect(getCollapsedSummaryItems(runtime, 'A2 Standard', nowMs)).toContainEqual({ label: 'ETA', value: '19 min left' })
   })
 
   it('shows diagnostics-blocked queued jobs as blocked instead of ordinary waiting jobs', () => {

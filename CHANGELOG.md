@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-23
+
+A refinement release for the nam-cpu-trainer fork: live training speed and time estimates, a trainer update hint, and fork-identity cleanup in licenses and exported reports.
+
+### Added
+
+- **Training speed and time estimates.** Running jobs now show a rolling seconds-per-epoch speed and an estimated time to finish, on the job card's progress line and in its collapsed summary. The native engine reads the per-epoch time the trainer itself prints; the Conda engine derives it from PyTorch Lightning's iteration rate. Auto-convergence runs label the estimate as time to the safety cap, since convergence may stop the run sooner.
+- **Installed trainer version and update hint.** Settings → Backend shows the installed nam-cpu-trainer version next to the latest GitHub release, and points out when a newer release is available next to Download & Install.
+- Exported training report images now stamp the fork URL together with the NAM-BOT version that produced them (`github.com/rafoooooooo/nam-bot · NAM-BOT 0.8.1`), so every image is traceable to the build and repository it came from.
+
+### Changed
+
+- **License and credits no longer name the fork owner.** LICENSE.md keeps Dave Otero's original MIT copyright and describes the fork changes under the same license with a pointer to the fork repository, without adding a personal copyright line. The About screen's license notice matches. Older report images and files created by earlier builds keep whatever footer they were exported with; only new exports use the new stamp.
+
 ## [0.8.0] - 2026-12-23
 
 This is the first release of the nam-cpu-trainer fork: NAM-BOT with a native training engine.

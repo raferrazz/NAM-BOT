@@ -1,7 +1,10 @@
 MIT License
 
 Copyright (c) 2026 Dave Otero
-Copyright (c) 2026 rafoooooooo (nam-cpu-trainer fork changes)
+
+Fork changes (the nam-cpu-trainer integration and related UI) are released
+under the same MIT license. See https://github.com/rafoooooooo/nam-bot for
+the fork this source is published from.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

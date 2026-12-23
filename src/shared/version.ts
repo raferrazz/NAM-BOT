@@ -106,3 +106,22 @@ export function compareAppVersions(left: string, right: string): number {
 
   return 0
 }
+
+/**
+ * Loose semver compare ('0.10.0' > '0.9.1' > '0.9.0-rc1'): -1, 0 or 1.
+ * Used for nam-cpu-trainer versions, where the trainer prints plain
+ * dotted versions and callers only need a coarse ordering.
+ */
+export function compareVersionStrings(a: string, b: string): number {
+  const split = (value: string): number[] => value.split(/[.+-]/).map((part) => Number.parseInt(part, 10)).map((part) => (Number.isFinite(part) ? part : 0))
+  const left = split(a)
+  const right = split(b)
+  const length = Math.max(left.length, right.length)
+  for (let index = 0; index < length; index += 1) {
+    const delta = (left[index] ?? 0) - (right[index] ?? 0)
+    if (delta !== 0) {
+      return delta < 0 ? -1 : 1
+    }
+  }
+  return 0
+}

@@ -21,7 +21,10 @@ mid-run model export, `.nam` metadata tagging, and HTML/image reports.
    Auto-detect finds.
 4. Press **Test / Verify Binary**. NAM-BOT runs `nam-cpu-trainer --version`
    and its GPU-vs-CPU check, and reports the version plus whether Vulkan GPU
-   training is available.
+   training is available. Independently of that button, Settings also reads
+   the installed version quietly (a `--version` probe only) and shows it next
+   to the latest GitHub release, highlighting when **Download & Install**
+   would update your trainer.
 5. Choose a **Compute Device** (Auto / Vulkan GPU / CPU) and optionally a
    **CPU Threads** limit, then press **Validate Backend**.
 6. On nam-cpu-trainer **0.5.0 or newer**, press **Tune for this computer**
@@ -82,9 +85,9 @@ the trainer's warning with a reminder to run it.
 nam-cpu-trainer parallelizes training with one worker thread per CPU core, each pinned to its own **physical** core, and overlaps validation on the remaining threads. By default it uses every physical core, which is usually the fastest choice for this SIMD-heavy workload.
 
 - **Hyper-threading (SMT) rarely helps here.** A 14-core / 28-thread CPU trains 14 threads by default — the extra logical cores share the same SIMD units and caches, so raising the count to 28 seldom speeds training up and can slow it down.
-- **Leave CPU Threads empty for maximum speed.** Set a number only to keep cores free for other work (a DAW, a browser) while training, or to experiment on your own machine — try your physical-core count and a couple of values below it and compare the per-epoch seconds printed in the run's terminal log.
+- **Leave CPU Threads empty for maximum speed.** Set a number only to keep cores free for other work (a DAW, a browser) while training, or to experiment on your own machine — try your physical-core count and a couple of values below it and compare the live speed shown on the job card or the per-epoch seconds printed in the run's terminal log.
 - **A Vulkan GPU can beat the CPU** on larger model sizes. With **Tune for this computer** results saved and Compute Device on **Auto**, each model size trains on whichever was measured faster, and the CPU still handles validation.
-- **Per-epoch timing is in the log.** Each epoch line (for example `Epoch 12: 1.05s ...`) shows its wall-clock time, so you can compare configurations directly.
+- **Speed and ETA are live while training.** NAM-BOT turns the per-epoch timing the trainer prints (`Epoch 12: 1.05s ...`) into a rolling seconds-per-epoch estimate and a time-to-finish estimate on the job card. Auto-convergence runs label the estimate as the time to the safety cap, because convergence can stop the run sooner.
 
 Speedups to the training math itself (wider SIMD dispatch, different batch layouts, thread-count tuning sweeps in `--tune`) belong to the [nam-cpu-trainer project](https://github.com/mikeoliphant/nam-cpu-trainer); NAM-BOT passes your choices through with `--threads` and shows the results.
 
