@@ -265,6 +265,8 @@ export interface JobRuntimeState {
   status: JobStatus
   pid: number | null
   frozenJob: JobSpec
+  /** Which trainer ran this job. Absent on legacy history means the Conda/Python NAM backend. */
+  trainerBackend?: 'conda' | 'nam-cpu-trainer'
   /** Complete recipe captured at enqueue time. Optional only for older history. */
   frozenPreset?: TrainingPresetFile
   completionWarnings?: string[]
@@ -374,12 +376,14 @@ export const NAM_TONE_TYPE_OPTIONS: Array<{ value: NamToneType; label: string }>
 ]
 
 export const DEFAULT_PRESET_ID = 'a2-packed-wavenet'
+export const A2_LITE_ONLY_PRESET_ID = 'a2-packed-wavenet-lite'
 export const A2_HEAVY_12_PRESET_ID = 'a2-packed-wavenet-heavy-12'
 export const A2_ULTRA_20_PRESET_ID = 'a2-packed-wavenet-ultra-20'
 export const A1_STANDARD_PRESET_ID = 'wavenet-standard'
 export const LEGACY_LSTM_PRESET_ID = 'compat-lstm-standard'
 export const MIN_A2_NAM_VERSION = '0.13.0'
 const A2_DEFAULT_PACKED_CHANNELS = [3, 8] as const
+const A2_LITE_ONLY_PACKED_CHANNELS = [3] as const
 const A2_HEAVY_12_PACKED_CHANNELS = [3, 8, 12] as const
 const A2_ULTRA_20_PACKED_CHANNELS = [3, 8, 12, 16, 20] as const
 
@@ -1425,6 +1429,28 @@ export function buildBuiltInPresets(): TrainingPresetFile[] {
         modelFamily: 'PackedWaveNet',
         architectureSize: 'packed',
         epochs: 200
+      }
+    }),
+    createTrainingPreset({
+      id: A2_LITE_ONLY_PRESET_ID,
+      name: 'A2 Lite',
+      description: 'Official NAM A2 architecture with only the Lite tier (3 channels). Trains a single small model instead of the Full+Lite pair, so it finishes much faster - ideal for quick checks, pedals and preamps. The model plays in every NAM player that supports A2.',
+      category: 'speed',
+      builtIn: true,
+      readOnly: true,
+      visible: true,
+      stopping: { mode: 'convergence', level: 'balanced', maxEpochs: DEFAULT_CONVERGENCE_MAX_EPOCHS },
+      values: {
+        ...DEFAULT_TRAINING_PRESET_VALUES,
+        architectureVersion: 'a2',
+        modelFamily: 'PackedWaveNet',
+        architectureSize: 'packed',
+        epochs: 200
+      },
+      expert: {
+        model: {
+          net: buildA2PackedNetConfig(A2_LITE_ONLY_PACKED_CHANNELS)
+        }
       }
     }),
     createTrainingPreset({

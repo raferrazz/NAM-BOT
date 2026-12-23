@@ -1,12 +1,13 @@
 # NAM-BOT guides
 
-If this is your first time training locally, start with [Set up NAM-BOT](setup-guide.md). It explains the desktop download, the separate Python environment, and your first training job. The [project README](../README.md) gives a shorter introduction; [What's new](../WHATS_NEW.md) walks through the changes in 0.7.0.
+If this is your first time training locally, start with [Set up NAM-BOT](setup-guide.md). The quickest path is the built-in **nam-cpu-trainer** engine — no Conda or Python needed; the guide also covers the Conda/PyTorch engine for LSTM presets and anything else Python-based. The [project README](../README.md) gives a shorter introduction; [What's new](../WHATS_NEW.md) walks through the changes in 0.8.0.
 
 ## Train and manage models
 
 | What you want to do | Guide |
 | --- | --- |
-| Install NAM-BOT, connect Conda, or set up CPU, NVIDIA, AMD, or Apple training | [Setup Guide](setup-guide.md) |
+| Install NAM-BOT, set up the native engine, or set up Conda CPU, NVIDIA, AMD, or Apple training | [Setup Guide](setup-guide.md) |
+| Understand the native nam-cpu-trainer engine: install, tune, devices, threads, job mapping | [nam-cpu-trainer backend](nam-cpu-trainer-backend.md) |
 | Create a job or batch, manage the queue, and find exported models | [Jobs](jobs-system.md) |
 | Choose a training mode, follow convergence, or save during training | [Jobs: training mode and convergence](jobs-system.md#training-mode-and-convergence) and [save and stop choices](jobs-system.md#export-during-training-and-stop-choices) |
 | Choose a recipe, train larger packed models, or share your own preset | [Presets](presets-system.md) |

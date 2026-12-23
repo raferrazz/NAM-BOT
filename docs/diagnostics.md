@@ -1,6 +1,6 @@
 # Diagnostics
 
-Diagnostics checks whether NAM-BOT can reach your training environment, use its accelerator, and launch training. Start here if setup fails, training runs on an unexpected device, or a job will not start.
+Diagnostics checks whether NAM-BOT can reach your training engine, use its accelerator, and launch training. Start here if setup fails, training runs on an unexpected device, or a job will not start. What each check inspects depends on the **Training Engine** selected in Settings — see [nam-cpu-trainer backend](nam-cpu-trainer-backend.md) for the native engine's side.
 
 ![Diagnostics showing the four readiness checks and the Actions section](screenshots/diagnostics.png)
 
@@ -16,12 +16,14 @@ The page has four sections: **Overview**, **Actions**, **Check matrix**, and **A
 
 ## Read the four overview tiles
 
-| Check | What it tells you |
-| --- | --- |
-| Backend | Whether NAM-BOT can reach Conda, the selected environment, Python, NAM, and its training command. |
-| Accelerator | Whether PyTorch in that environment can use a supported GPU, or is running on CPU. |
-| Training Launch | Whether NAM-BOT can start the process used for training and access its workspace. |
-| NAM Version | The installed Neural Amp Modeler version, update information, and A2 compatibility. |
+| Check | Conda engine | Native engine (nam-cpu-trainer) |
+| --- | --- | --- |
+| Backend | Whether NAM-BOT can reach Conda, the selected environment, Python, NAM, and its training command. | Whether the trainer binary exists, is executable, and answers `--version` with 0.4.0 or newer. |
+| Accelerator | Whether PyTorch in that environment can use a supported GPU, or is running on CPU. | Whether nam-cpu-trainer's own GPU check finds a usable Vulkan GPU; CPU-only is a valid result. |
+| Training Launch | Whether NAM-BOT can start the process used for training and access its workspace. | Whether the binary verifies again at launch and the workspace folder is writable. |
+| NAM Version | The installed Neural Amp Modeler version, update information, and A2 compatibility. | Informational only — the native engine does not use the Python package. |
+
+With the native engine selected, the Conda and Python checks become informational ("not required") and never block queueing, so a machine without any Python installation can still train.
 
 The status labels help distinguish a failure from advice:
 
@@ -57,6 +59,8 @@ When the checks pass, Actions shows **Ready To Train**. This confirms the enviro
 | What you see | Where to start |
 | --- | --- |
 | Conda or the environment cannot be found | Check the executable path and environment name or prefix in [Settings](settings.md). |
+| nam-cpu-trainer cannot be found or is too old | Use **Download & Install** in [Settings](settings.md), or set the executable path manually. Binaries older than 0.4.0 are rejected with an upgrade suggestion. |
+| The native engine cannot find a Vulkan GPU | Update the GPU driver and run **Test / Verify Binary** in Settings again. CPU training remains fully usable. |
 | Python works, but NAM is missing or too old | Follow [Install Neural Amp Modeler](setup-guide.md#install-neural-amp-modeler) in the selected environment. |
 | A GPU is visible, but PyTorch cannot use it | Follow the matching [hardware setup path](setup-guide.md#create-a-new-environment), then re-check. |
 | Backend passes, but Training Launch fails | Read the launch repair. Check the workspace location and, on macOS, any reported application or helper permissions. |
@@ -79,4 +83,4 @@ Inside Advanced details, **Troubleshooting Export** offers:
 
 These tools are available even when all checks pass. They copy text to your clipboard; NAM-BOT does not send it to an AI service or post it anywhere.
 
-Review the preview before sharing it. Diagnostic exports include local environment and path details, unlike the limited fields included in a training report. Remove anything you do not want to publish, then include the relevant export when asking for help or [reporting an issue](https://github.com/daveotero/NAM-BOT/issues).
+Review the preview before sharing it. Diagnostic exports include local environment and path details, unlike the limited fields included in a training report. Remove anything you do not want to publish, then include the relevant export when asking for help or [reporting an issue](https://github.com/rafoooooooo/nam-bot/issues).

@@ -112,8 +112,8 @@ function createBootSequence(updateStatus: UpdateStatus): BootSequenceItem[] {
     { type: 'row', color: 'neon-green', content: 'NODE 1 - ONLINE 2400-56KBPS' },
     { type: 'break' },
     { type: 'header', color: 'neon-cyan', content: '[ PROJECT INFO ]' },
-    { type: 'entry', label: 'REPO:', value: 'github.com/daveotero/nam-bot', link: 'https://github.com/daveotero/nam-bot' },
-    { type: 'entry', label: 'REPORTS:', value: 'github.com/daveotero/nam-bot/issues', link: 'https://github.com/daveotero/nam-bot/issues' },
+    { type: 'entry', label: 'REPO:', value: 'github.com/rafoooooooo/nam-bot', link: 'https://github.com/rafoooooooo/nam-bot' },
+    { type: 'entry', label: 'REPORTS:', value: 'github.com/rafoooooooo/nam-bot/issues', link: 'https://github.com/rafoooooooo/nam-bot/issues' },
     {
       type: 'entry',
       label: 'VERSION:',
@@ -125,7 +125,7 @@ function createBootSequence(updateStatus: UpdateStatus): BootSequenceItem[] {
       type: 'entry',
       label: "WHAT'S NEW:",
       value: 'Read the release highlights',
-      link: 'https://github.com/daveotero/nam-bot/blob/main/WHATS_NEW.md'
+      link: 'https://github.com/rafoooooooo/nam-bot/blob/main/WHATS_NEW.md'
     },
     ...(hasUpdateAvailable && updateStatus.latestVersion ? [
       {
@@ -138,10 +138,11 @@ function createBootSequence(updateStatus: UpdateStatus): BootSequenceItem[] {
       } as BootSequenceEntry
     ] : []),
     { type: 'break' },
-    { type: 'header', color: 'neon-magenta', content: '[ CREATOR ]' },
+    { type: 'header', color: 'neon-magenta', content: '[ ORIGINAL AUTHOR ]' },
     { type: 'entry', label: 'SYSOP:', value: 'daveotero.com', link: 'https://daveotero.com' },
     { type: 'entry', label: 'STUDIO:', value: 'flatlineaudio.com', link: 'https://flatlineaudio.com' },
     { type: 'entry', label: 'SUPPORT:', value: 'ko-fi.com/daveotero', link: 'https://ko-fi.com/daveotero' },
+    { type: 'entry', label: 'UPSTREAM:', value: 'github.com/daveotero/nam-bot', link: 'https://github.com/daveotero/nam-bot' },
     { type: 'break' },
     { type: 'header', color: 'neon-gold', content: '[ LEGAL & NOTICES ]' },
     {
@@ -153,7 +154,16 @@ function createBootSequence(updateStatus: UpdateStatus): BootSequenceItem[] {
         { text: '.' }
       ]
     },
-    { type: 'text', content: 'NAM-BOT is licensed under MIT. © 2026 Dave Otero.' },
+    {
+      type: 'rich-text',
+      segments: [
+        { text: 'nam-cpu-trainer', link: 'https://github.com/mikeoliphant/nam-cpu-trainer' },
+        { text: ' by ' },
+        { text: 'Mike Oliphant', link: 'https://github.com/mikeoliphant' },
+        { text: ' (GPL-3.0) powers the native engine; NAM-BOT downloads it separately and never bundles it.' }
+      ]
+    },
+    { type: 'text', content: 'NAM-BOT is licensed under MIT. © 2026 Dave Otero; fork changes © 2026 rafoooooooo.' },
     { type: 'break' }
   ]
 }

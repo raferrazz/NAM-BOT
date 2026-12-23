@@ -31,6 +31,15 @@ import {
 } from '../backend/adapter'
 import { buildJobConfigs } from '../config/configBuilder'
 import { getTrainingPresetById } from '../persistence/presetStore'
+import { analyzeWavLatency } from '../audio/latencyAnalysis'
+import {
+  resolveNamCpuTrainerBinaryPath
+} from '../backend/namCpuTrainer/binary'
+import { prepareNamCpuTrainerJob, type NamCpuTrainerJobPreparation } from '../backend/namCpuTrainer/jobPreparation'
+import {
+  runNamCpuTrainer,
+  type NamCpuTrainerProgressEvent
+} from '../backend/namCpuTrainer/runner'
 import {
   JobCheckpointSummary,
   JobDeviceSummary,
@@ -68,7 +77,7 @@ import { buildBackendSettingsKey } from '../../shared/backend-settings'
 import { canRouteTraining, getPlannedJobEpochLimit, getEffectiveJobLatency, needsUploadApproval, normalizeTrainingPreset, type QueueControlState, type TrainingLocationChange, type JobTrainingTarget } from '../../shared/training'
 import { accountFingerprint } from '../colab/account-identity'
 import { requestTrainingControl } from './training-control'
-import { convergenceCompletionLabel, normalizeConvergenceStatus, normalizeStoppingPolicyForTraining } from '../../shared/convergence'
+import { CONVERGENCE_LABELS, convergenceCompletionLabel, normalizeConvergenceStatus, normalizeStoppingPolicyForTraining } from '../../shared/convergence'
 import { TrainingStatisticsStore } from '../persistence/trainingStatisticsStore'
 import type { TrainingStatistics } from '../../shared/training-statistics'
 import { buildModelFilename, sanitizeFilenameStem } from '../../shared/model-filename'
@@ -737,7 +746,12 @@ function buildCheckpointSummary(
       submodel.checkpointPath = files.includes(local) ? local : null
     }
   }
-  const primaryPackedSubmodel = usesPackedA2 ? selectPrimaryPackedSubmodel(packedSubmodels) : null
+  // nam-cpu-trainer runs write packed_best.json without checkpoints (the native
+  // trainer keeps its best weights in memory), so the metadata drives the summary
+  // for any run that produced it, packed or single-model.
+  const primaryPackedSubmodel = usesPackedA2 || packedSubmodels.length > 0
+    ? selectPrimaryPackedSubmodel(packedSubmodels)
+    : null
 
   for (const filePath of files) {
     const normalized = filePath.toLowerCase()
@@ -902,6 +916,9 @@ function normalizeRuntimeState(value: unknown): JobRuntimeState | null {
     jobName: fallbackName,
     status: normalizeJobStatus(candidate.status),
     pid: typeof candidate.pid === 'number' ? candidate.pid : null,
+    trainerBackend: candidate.trainerBackend === 'nam-cpu-trainer' || candidate.trainerBackend === 'conda'
+      ? candidate.trainerBackend
+      : undefined,
     queuedAt: typeof candidate.queuedAt === 'string' ? candidate.queuedAt : undefined,
     startedAt: typeof candidate.startedAt === 'string' ? candidate.startedAt : undefined,
     finishedAt: typeof candidate.finishedAt === 'string' ? candidate.finishedAt : undefined,
@@ -1905,6 +1922,52 @@ export class QueueManager extends EventEmitter {
     return true
   }
 
+  /** Apply structured progress parsed from nam-cpu-trainer's console output. */
+  private applyNativeTrainerProgress(runtime: JobRuntimeState, event: NamCpuTrainerProgressEvent): void {
+    if (event.type === 'epoch') {
+      const progress: JobTerminalProgress = { ...(runtime.terminalProgress ?? {}) }
+      if (typeof event.globalEpoch === 'number') {
+        progress.currentEpoch = event.globalEpoch
+        progress.currentBatch = null
+        progress.totalBatches = null
+        progress.totalEpochs = event.totalEpochs ?? progress.totalEpochs ?? null
+        progress.percent = computeOverallProgressPercent(progress)
+        runtime.currentEpoch = Math.max(runtime.currentEpoch ?? 0, event.globalEpoch)
+        const structured = buildStructuredProgressLine(progress)
+        if (structured) {
+          runtime.logSummary = {
+            ...(runtime.logSummary ?? {}),
+            latestStructuredLine: structured
+          }
+        }
+      }
+      if (event.esr != null && event.newBest) {
+        const submodelLabel = event.submodelName ? ` (${event.submodelName})` : ''
+        this.appendUserMessage(runtime, `New best validation ESR${submodelLabel}: ${event.esr.toFixed(8)}.`)
+      }
+      runtime.terminalProgress = progress
+      this.scheduleProgressUpdate(runtime)
+      return
+    }
+
+    if (event.type === 'device') {
+      runtime.deviceSummary = {
+        ...(runtime.deviceSummary ?? {}),
+        acceleratorUsed: event.device ?? null,
+        startupMessage: event.deviceDetail ?? null
+      }
+      if (event.message) {
+        this.appendUserMessage(runtime, event.message)
+      }
+      this.emitRoutineJobUpdate(runtime)
+      return
+    }
+
+    if (event.message) {
+      this.appendUserMessage(runtime, event.message)
+    }
+  }
+
   private clearScheduledProgressUpdate(jobId: string): void {
     const timer = this.progressBroadcastTimers.get(jobId)
     if (timer) {
@@ -2076,6 +2139,17 @@ export class QueueManager extends EventEmitter {
     frozenPreset?: TrainingPresetFile,
     detectNamVersionIfUnknown = false
   ): Promise<void> {
+    if (settings.trainingBackend === 'nam-cpu-trainer') {
+      // The native backend needs no Conda/Python/NAM version gate; it only needs
+      // its own executable to be configured and discoverable.
+      if (!resolveNamCpuTrainerBinaryPath(settings)) {
+        throw new Error(
+          'The nam-cpu-trainer executable is not configured. Open Settings, set the nam-cpu-trainer path (or run Auto-detect), and validate the backend.'
+        )
+      }
+      return
+    }
+
     const preset = frozenPreset ?? getTrainingPresetById(jobSpec.presetId)
     if (!isA2TrainingPreset(preset)) {
       return
@@ -2855,6 +2929,7 @@ export class QueueManager extends EventEmitter {
       if (!runSettings) {
         throw new Error('Cannot start training because settings are not loaded.')
       }
+      const trainerBackend: 'conda' | 'nam-cpu-trainer' = runSettings.trainingBackend === 'nam-cpu-trainer' ? 'nam-cpu-trainer' : 'conda'
 
       // Check before preparing a workspace: a run that is blocked until Diagnostics
       // confirms NAM must not leave an empty workspace or repeat its notification.
@@ -2883,6 +2958,7 @@ export class QueueManager extends EventEmitter {
 
     runtime.status = 'preparing'
     runtime.startedAt = new Date().toISOString()
+    runtime.trainerBackend = trainerBackend
     runtime.finishedAt = undefined
     runtime.exitCode = undefined
     runtime.errorCategory = null
@@ -3015,6 +3091,84 @@ export class QueueManager extends EventEmitter {
       await waitForCompletion()
     }
 
+    const runNativeTrainerProcess = async (preparation: NamCpuTrainerJobPreparation): Promise<void> => {
+      let controller: TrainingProcessController | null = null
+      const acceptsProcessEvents = (): boolean => this.currentJob === runtime
+        && (runtime.status === 'preparing' || runtime.status === 'running' || runtime.status === 'stopping')
+      const binaryPath = resolveNamCpuTrainerBinaryPath(runSettings)
+      if (!binaryPath) {
+        throw new Error('The nam-cpu-trainer executable is not configured. Open Settings and set its path.')
+      }
+
+      controller = await runNamCpuTrainer(
+        {
+          binaryPath,
+          plan: preparation.plan,
+          workspaceDir,
+          runDirectory: preparation.runDirectory,
+          stopFilePath: preparation.stopFilePath,
+          trainerOutputWavPath: preparation.trainerOutputWavPath,
+          cwd: workspaceDir
+        },
+        {
+          onTerminalData: (chunk) => {
+            if (!acceptsProcessEvents()) return
+            const lines = this.processTerminalChunk(runtime, transcriptAccumulator, chunk, false)
+            let changed = false
+            for (const line of lines) {
+              changed = this.updateLatestLogLine(runtime, line) || changed
+            }
+            if (changed) {
+              this.scheduleProgressUpdate(runtime)
+            }
+          },
+          onStarted: (pid) => {
+            if (!acceptsProcessEvents()) return
+            runtime.pid = pid
+            runtime.status = 'running'
+            this.startOutputPolling(runtime)
+            this.emitProcessJobUpdate(runtime)
+          },
+          onExit: (code) => {
+            if (!acceptsProcessEvents()) return
+            log.info(`nam-cpu-trainer exited for job ${runtime.jobId} with code ${code}`)
+            this.stopOutputPolling()
+            this.refreshEsrHistory(runtime)
+            const trailingLines = this.processTerminalChunk(runtime, transcriptAccumulator, '', true)
+            for (const line of trailingLines) {
+              this.updateLatestLogLine(runtime, line)
+            }
+            this.settleTrainerExit(runtime, code)
+
+            this.activeController = null
+            this.syncPublishedTerminalLog(runtime)
+            this.emitProcessJobUpdate(runtime)
+          },
+          onError: (err) => {
+            if (!acceptsProcessEvents()) return
+            this.stopOutputPolling()
+            this.refreshEsrHistory(runtime)
+            runtime.pid = null
+            runtime.finishedAt = new Date().toISOString()
+            runtime.status = runtime.stopMode ? 'canceled' : 'failed'
+            runtime.errorCategory = runtime.stopMode ? 'stopped_by_user' : 'process_launch_failed'
+            this.appendUserMessage(runtime, `Training process error: ${err.message}`)
+            this.activeController = null
+            this.syncPublishedTerminalLog(runtime)
+            this.emitProcessJobUpdate(runtime)
+          },
+          onProgress: (event) => {
+            if (!acceptsProcessEvents()) return
+            this.applyNativeTrainerProgress(runtime, event)
+          }
+        },
+        preparationAbortController.signal
+      )
+
+      if (acceptsProcessEvents()) this.activeController = controller
+      await waitForCompletion()
+    }
+
       preparationAbortController.signal.throwIfAborted()
       const preset = runtime.frozenPreset ?? getTrainingPresetById(jobSpec.presetId)
       runtime.frozenPreset = preset
@@ -3036,12 +3190,18 @@ export class QueueManager extends EventEmitter {
         }
         this.emitJobUpdate(runtime)
 
-        const latencyAnalysis = await analyzeNamLatency(
-          runSettings,
-          jobSpec.inputAudioPath,
-          jobSpec.outputAudioPath,
-          preparationAbortController.signal
-        )
+        const latencyAnalysis = trainerBackend === 'nam-cpu-trainer'
+          ? await analyzeWavLatency(
+            jobSpec.inputAudioPath,
+            jobSpec.outputAudioPath,
+            preparationAbortController.signal
+          )
+          : await analyzeNamLatency(
+            runSettings,
+            jobSpec.inputAudioPath,
+            jobSpec.outputAudioPath,
+            preparationAbortController.signal
+          )
         preparationAbortController.signal.throwIfAborted()
         if (!latencyAnalysis.ok || latencyAnalysis.recommendedLatency == null) {
           const failureReason = latencyAnalysis.errorMessage ?? 'NAM could not calculate a recommended delay. Switch latency to Manual and enter a value, or use a recognized NAM standard input file.'
@@ -3096,6 +3256,48 @@ export class QueueManager extends EventEmitter {
           message: `Selected preset locks delay in its expert data config${lockedDelaySuffix}.`
         }
         this.appendUserMessage(runtime, `Skipping auto latency alignment because the selected preset locks delay in its expert data config${lockedDelaySuffix}.`, { persistToTerminalLog: true })
+      }
+
+      if (trainerBackend === 'nam-cpu-trainer') {
+        preparationAbortController.signal.throwIfAborted()
+        delete runtime.localPreflight
+        const resolvedDelay = getEffectiveJobLatency(jobSpecForConfig, preset)
+        this.appendUserMessage(runtime, 'Validating and aligning the capture audio for nam-cpu-trainer...', { persistToTerminalLog: true })
+        this.emitJobUpdate(runtime)
+        const preparation = prepareNamCpuTrainerJob(jobSpecForConfig, preset, runSettings, workspaceDir, resolvedDelay)
+        for (const warning of preparation.warnings) {
+          this.appendUserMessage(runtime, warning, { persistToTerminalLog: true })
+        }
+        runtime.generatedConfigPaths = preparation.configPaths
+        runtime.resolvedRunDirectory = preparation.runDirectory
+        runtime.plannedEpochs = preparation.plan.totalPlannedEpochs
+        runtime.terminalProgress = { ...runtime.terminalProgress, totalEpochs: runtime.plannedEpochs }
+        runtime.deviceSummary = {
+          torchVersion: null,
+          acceleratorRequested: preparation.plan.deviceRequested,
+          acceleratorUsed: null,
+          cudaAvailable: null,
+          cudaDeviceCount: null,
+          deviceName: null,
+          startupMessage: null
+        }
+        const stopping = preparation.plan.stopping
+        const stoppingBanner = stopping.mode === 'convergence'
+          ? preparation.plan.patienceEpochs != null
+            ? ` Auto-convergence (${CONVERGENCE_LABELS[stopping.level]}) stops each model size once it settles (--patience ${preparation.plan.patienceEpochs} epochs without a new best ESR).`
+            : ` Auto-convergence (${CONVERGENCE_LABELS[stopping.level]}) is monitoring; the epoch count is only a safety cap.`
+          : ''
+        this.appendUserMessage(
+          runtime,
+          `Training ${preparation.plan.channels.join(', ')} channel model(s) on nam-cpu-trainer for up to ${preparation.plan.perModelEpochs} epochs each.${stoppingBanner}`,
+          { persistToTerminalLog: true }
+        )
+        this.appendUserMessage(runtime, `Training output root: ${jobSpec.outputRootDir}`, { persistToTerminalLog: true })
+        this.emitJobUpdate(runtime)
+
+        await runNativeTrainerProcess(preparation)
+        await this.completeRunAfterTraining(runtime, runSettings)
+        return 'completed'
       }
 
       this.appendUserMessage(runtime, 'Generating NAM training configuration files...', { persistToTerminalLog: true })
@@ -3919,7 +4121,10 @@ export class QueueManager extends EventEmitter {
       throw new Error('This job is no longer training.')
     }
     if (runtime.modelExportPending) throw new Error('A model export is already in progress.')
-    if (!runtime.trainingControlReady || !runtime.checkpointSummary?.bestCheckpointPath) {
+    // nam-cpu-trainer keeps its best weights in memory (no .ckpt files), so its
+    // runs export through the trainer control protocol instead of a checkpoint.
+    const nativeTrainerRun = runtime.trainerBackend === 'nam-cpu-trainer'
+    if (!runtime.trainingControlReady || (!nativeTrainerRun && !runtime.checkpointSummary?.bestCheckpointPath)) {
       throw new Error('Wait for the first validated checkpoint. Live export requires a new training run.')
     }
     if (runtime.resolvedRunDirectory && resolve(destination).toLowerCase() === resolve(runtime.resolvedRunDirectory, 'model.nam').toLowerCase()) {

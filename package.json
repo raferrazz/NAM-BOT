@@ -1,6 +1,6 @@
 {
   "name": "nam-bot",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Neural Amp Modeler Training Manager",
   "main": "./out/main/index.js",
   "scripts": {
@@ -32,11 +32,11 @@
   "author": "Dave Otero",
   "repository": {
     "type": "git",
-    "url": "https://github.com/daveotero/nam-bot.git"
+    "url": "https://github.com/rafoooooooo/nam-bot.git"
   },
-  "homepage": "https://github.com/daveotero/nam-bot#readme",
+  "homepage": "https://github.com/rafoooooooo/nam-bot#readme",
   "bugs": {
-    "url": "https://github.com/daveotero/nam-bot/issues"
+    "url": "https://github.com/rafoooooooo/nam-bot/issues"
   },
   "license": "MIT",
   "devDependencies": {

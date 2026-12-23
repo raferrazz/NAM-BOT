@@ -9,7 +9,17 @@ import {
   inspectTrainingLaunchDiagnostics,
   validateBackend
 } from '../backend/adapter'
-import { AppSettings, BackendValidationSummary, NamVersionInfo } from '../types'
+import {
+  discoverNamCpuTrainerBinary,
+  resolveNamCpuTrainerBinaryPath,
+  verifyNamCpuTrainerBinary
+} from '../backend/namCpuTrainer/binary'
+import {
+  downloadNamCpuTrainerBackend,
+  fetchLatestNamCpuTrainerRelease
+} from '../backend/namCpuTrainer/backendSetup'
+import { runNamCpuTrainerTune } from '../backend/namCpuTrainer/tune'
+import { AppSettings, BackendValidationSummary, NamCpuTrainerBinaryCheckResult, NamCpuTrainerReleaseInfo, NamCpuTrainerSetupResult, NamCpuTrainerTuneResult, NamVersionInfo } from '../types'
 import { getQueueManager } from '../jobs/queueManager'
 import { buildBackendSettingsKey } from '../../shared/backend-settings'
 import { showOpenDialogFor } from './dialogs'
@@ -17,6 +27,10 @@ import { showOpenDialogFor } from './dialogs'
 let cachedSettings: AppSettings | null = null
 // Settings and Diagnostics can ask at the same moment; share one run per backend target.
 const validationsInFlight = new Map<string, Promise<BackendValidationSummary>>()
+// Only one backend download can run at a time; extra clicks reuse the same promise.
+let backendDownloadInFlight: Promise<NamCpuTrainerSetupResult> | null = null
+// Only one --tune run at a time; extra clicks reuse the same promise.
+let tuneRunInFlight: Promise<NamCpuTrainerTuneResult> | null = null
 
 export function getCurrentSettings(): AppSettings {
   cachedSettings ??= loadSettings()
@@ -157,11 +171,163 @@ export function setupIpcHandlers(): void {
         ? [{ name: 'Executable', extensions: ['exe', 'bat', 'cmd'] }, { name: 'All Files', extensions: ['*'] }]
         : [{ name: 'All Files', extensions: ['*'] }]
     })
-    
+
     if (result.canceled || result.filePaths.length === 0) {
       return null
     }
-    
+
+    return result.filePaths[0]
+  })
+
+  ipcMain.handle('settings:discoverNamCpuTrainer', async () => {
+    try {
+      return discoverNamCpuTrainerBinary()
+    } catch (error) {
+      log.error('Failed to discover nam-cpu-trainer:', error)
+      throw error
+    }
+  })
+
+  ipcMain.handle('settings:verifyNamCpuTrainer', async (_event, binaryPath: string | null): Promise<NamCpuTrainerBinaryCheckResult> => {
+    try {
+      const settings: AppSettings = cachedSettings || loadSettings()
+      cachedSettings = settings
+      return await verifyNamCpuTrainerBinary(binaryPath ?? resolveNamCpuTrainerBinaryPath(settings))
+    } catch (error) {
+      log.error('Failed to verify nam-cpu-trainer:', error)
+      return {
+        checkedAt: new Date().toISOString(),
+        path: binaryPath ?? null,
+        pathExists: false,
+        pathExecutable: false,
+        versionOk: false,
+        version: null,
+        versionOutput: null,
+        gpuCheck: { ran: false, ok: null, gpuAvailable: null, gpuName: null, output: '', errorMessage: null },
+        errorMessage: error instanceof Error ? error.message : 'The verification failed.'
+      }
+    }
+  })
+
+  ipcMain.handle('settings:getNamCpuTrainerReleaseInfo', async (): Promise<NamCpuTrainerReleaseInfo> => {
+    try {
+      return await fetchLatestNamCpuTrainerRelease()
+    } catch (error) {
+      log.error('Failed to look up the latest nam-cpu-trainer release:', error)
+      return {
+        checkedAt: new Date().toISOString(),
+        version: null,
+        tag: null,
+        releaseUrl: null,
+        publishedAt: null,
+        assetName: null,
+        assetUrl: null,
+        assetSizeBytes: null,
+        checkStatus: 'error',
+        errorMessage: error instanceof Error ? error.message : 'The release check failed.'
+      }
+    }
+  })
+
+  ipcMain.handle('settings:downloadNamCpuTrainer', async (): Promise<NamCpuTrainerSetupResult> => {
+    if (backendDownloadInFlight) {
+      return backendDownloadInFlight
+    }
+    const broadcast = (progress: { phase: string; version: string | null; receivedBytes: number | null; totalBytes: number | null; message: string | null }): void => {
+      BrowserWindow.getAllWindows().forEach((win) => {
+        win.webContents.send('settings:namCpuTrainerDownloadProgress', progress)
+      })
+    }
+    backendDownloadInFlight = (async (): Promise<NamCpuTrainerSetupResult> => {
+      try {
+        const result = await downloadNamCpuTrainerBackend(broadcast)
+        if (result.ok && result.installedPath) {
+          // Point the backend path at the fresh install, so the user needs no
+          // further clicks; the Settings UI mirrors this on its side too.
+          const settings: AppSettings = cachedSettings || loadSettings()
+          cachedSettings = settings
+          const updated = { ...settings, namCpuTrainerPath: result.installedPath }
+          const normalized = saveSettings(updated)
+          cachedSettings = normalized
+          getQueueManager().setSettings(normalized)
+          BrowserWindow.getAllWindows().forEach((win) => {
+            win.webContents.send('settings:namCpuTrainerInstalled', { path: result.installedPath, version: result.version })
+          })
+        }
+        return result
+      } catch (error) {
+        log.error('nam-cpu-trainer download failed:', error)
+        return {
+          ok: false,
+          version: null,
+          releaseTag: null,
+          installedPath: null,
+          installDirectory: null,
+          errorMessage: error instanceof Error ? error.message : 'The download failed.'
+        }
+      } finally {
+        backendDownloadInFlight = null
+      }
+    })()
+    return backendDownloadInFlight
+  })
+
+  ipcMain.handle('settings:runNamCpuTrainerTune', async (): Promise<NamCpuTrainerTuneResult> => {
+    if (tuneRunInFlight) {
+      return tuneRunInFlight
+    }
+    // Tuning times the CPU (and GPU); a training run in parallel would make
+    // every measurement useless, so it waits for an idle queue.
+    if (getQueueManager().isQueueProcessing()) {
+      return {
+        ranAt: new Date().toISOString(),
+        ok: false,
+        exitCode: null,
+        durationMs: 0,
+        sizes: [],
+        cpu: null,
+        gpu: null,
+        threads: null,
+        savedTo: null,
+        reportText: '',
+        errorMessage: 'A training job is running right now. Wait for it to finish before tuning, so the timings are measured on an idle computer.'
+      }
+    }
+    let lineIndex = 0
+    tuneRunInFlight = (async (): Promise<NamCpuTrainerTuneResult> => {
+      const settings: AppSettings = cachedSettings || loadSettings()
+      cachedSettings = settings
+      return runNamCpuTrainerTune(
+        settings,
+        { threads: settings.namCpuTrainerThreads ?? null },
+        {
+          onOutputLine: (line) => {
+            lineIndex += 1
+            BrowserWindow.getAllWindows().forEach((win) => {
+              win.webContents.send('settings:namCpuTrainerTuneOutput', { index: lineIndex, line })
+            })
+          }
+        }
+      )
+    })().finally(() => {
+      tuneRunInFlight = null
+    })
+    return tuneRunInFlight
+  })
+
+  ipcMain.handle('settings:chooseNamCpuTrainerPath', async (event) => {
+    const result = await showOpenDialogFor(event, {
+      title: 'Select nam-cpu-trainer Executable',
+      properties: ['openFile'],
+      filters: process.platform === 'win32'
+        ? [{ name: 'Executable', extensions: ['exe'] }, { name: 'All Files', extensions: ['*'] }]
+        : [{ name: 'All Files', extensions: ['*'] }]
+    })
+
+    if (result.canceled || result.filePaths.length === 0) {
+      return null
+    }
+
     return result.filePaths[0]
   })
 

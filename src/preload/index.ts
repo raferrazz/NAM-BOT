@@ -39,6 +39,12 @@ export interface NamBotApi {
     getNamVersionInfo: () => Promise<unknown>
     chooseCondaPath: () => Promise<string | null>
     chooseDirectory: () => Promise<string | null>
+    discoverNamCpuTrainer: () => Promise<unknown>
+    verifyNamCpuTrainer: (binaryPath: string | null) => Promise<unknown>
+    chooseNamCpuTrainerPath: () => Promise<string | null>
+    getNamCpuTrainerReleaseInfo: () => Promise<unknown>
+    downloadNamCpuTrainer: () => Promise<unknown>
+    runNamCpuTrainerTune: () => Promise<unknown>
   }
   jobs: {
     getTrainingStatistics: () => Promise<TrainingStatistics>
@@ -115,6 +121,9 @@ export interface NamBotApi {
     onQueueUpdated: (callback: (queue: unknown[]) => void) => () => void
     onJobUpdated: (callback: (state: unknown) => void) => () => void
     onBackendValidationUpdated: (callback: (summary: unknown) => void) => () => void
+    onNamCpuTrainerDownloadProgress: (callback: (progress: unknown) => void) => () => void
+    onNamCpuTrainerInstalled: (callback: (details: { path: string; version: string | null }) => void) => () => void
+    onNamCpuTrainerTuneOutput: (callback: (event: unknown) => void) => () => void
     onUpdateStatusChanged: (callback: (status: UpdateStatus) => void) => () => void
     onAppCommand: (callback: (command: AppCommand) => void) => () => void
   }
@@ -153,7 +162,13 @@ const api: NamBotApi = {
     getTrainingLaunchDiagnostics: () => invoke('settings:getTrainingLaunchDiagnostics'),
     getNamVersionInfo: () => invoke('settings:getNamVersionInfo'),
     chooseCondaPath: () => invoke('settings:chooseCondaPath'),
-    chooseDirectory: () => invoke('settings:chooseDirectory')
+    chooseDirectory: () => invoke('settings:chooseDirectory'),
+    discoverNamCpuTrainer: () => invoke('settings:discoverNamCpuTrainer'),
+    verifyNamCpuTrainer: (binaryPath) => invoke('settings:verifyNamCpuTrainer', binaryPath),
+    chooseNamCpuTrainerPath: () => invoke('settings:chooseNamCpuTrainerPath'),
+    getNamCpuTrainerReleaseInfo: () => invoke('settings:getNamCpuTrainerReleaseInfo'),
+    downloadNamCpuTrainer: () => invoke('settings:downloadNamCpuTrainer'),
+    runNamCpuTrainerTune: () => invoke('settings:runNamCpuTrainerTune')
   },
   jobs: {
     getTrainingStatistics: () => invoke('jobs:getTrainingStatistics'),
@@ -250,6 +265,21 @@ const api: NamBotApi = {
       const handler = (_event: Electron.IpcRendererEvent, summary: unknown) => callback(summary)
       ipcRenderer.on('backend:validationUpdated', handler)
       return () => ipcRenderer.removeListener('backend:validationUpdated', handler)
+    },
+    onNamCpuTrainerDownloadProgress: (callback) => {
+      const handler = (_event: Electron.IpcRendererEvent, progress: unknown) => callback(progress)
+      ipcRenderer.on('settings:namCpuTrainerDownloadProgress', handler)
+      return () => ipcRenderer.removeListener('settings:namCpuTrainerDownloadProgress', handler)
+    },
+    onNamCpuTrainerInstalled: (callback) => {
+      const handler = (_event: Electron.IpcRendererEvent, details: { path: string; version: string | null }) => callback(details)
+      ipcRenderer.on('settings:namCpuTrainerInstalled', handler)
+      return () => ipcRenderer.removeListener('settings:namCpuTrainerInstalled', handler)
+    },
+    onNamCpuTrainerTuneOutput: (callback) => {
+      const handler = (_event: Electron.IpcRendererEvent, output: unknown) => callback(output)
+      ipcRenderer.on('settings:namCpuTrainerTuneOutput', handler)
+      return () => ipcRenderer.removeListener('settings:namCpuTrainerTuneOutput', handler)
     },
     onUpdateStatusChanged: (callback) => {
       const handler = (_event: Electron.IpcRendererEvent, status: UpdateStatus) => callback(status)

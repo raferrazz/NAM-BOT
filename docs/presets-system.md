@@ -13,11 +13,12 @@ Open **Presets** to compare recipes. Select **Show More**, or the row background
 | Bundled preset | Models in the export | Stopping default | Fixed-mode epoch default |
 | --- | --- | --- | ---: |
 | A2 Standard | Lite (3 channels), Full (8 channels) | Balanced auto convergence, maximum 2,000 epochs | 200 |
+| A2 Lite | Lite (3 channels) only | Balanced auto convergence, maximum 2,000 epochs | 200 |
 | A2 Heavy 12 | Lite, Full, Heavy (12 channels) | Balanced auto convergence, maximum 2,000 epochs | 400 |
 | A2 Ultra 20 | Lite, Full, Heavy, Ultra (16 channels), Mammoth (20 channels) | Obsessive auto convergence, maximum 2,000 epochs | 666 |
 | Standard, Lite, Feather, and Nano WaveNet | One A1 model of the chosen architecture | Last used | 100 |
 
-A2 Standard is the initial default. It trains several embedded models together and exports them in one `.nam` file. Heavy 12 and Ultra 20 are experimental packs with larger tiers; they increase model capacity and playback CPU cost, without guaranteeing a better result for every capture. A2 training requires NAM `0.13.0` or later; [Diagnostics](diagnostics.md) checks the installed environment.
+A2 Standard is the initial default. It trains several embedded models together and exports them in one `.nam` file. A2 Lite trains only the small 3-channel tier — a single small model instead of the Full+Lite pair — so it finishes much faster and costs the least playback CPU; it is a good fit for quick checks, pedals, and preamps. Heavy 12 and Ultra 20 are experimental packs with larger tiers; they increase model capacity and playback CPU cost, without guaranteeing a better result for every capture. A2 training requires NAM `0.13.0` or later; [Diagnostics](diagnostics.md) checks the installed environment.
 
 The A1 WaveNet recipes remain available for A1 workflows. The editor also supports LSTM and custom recipes. The selected NAM environment must support the configuration you give it.
 

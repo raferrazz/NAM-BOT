@@ -1,5 +1,30 @@
 # What's new in NAM-BOT
 
+## 0.8.0
+
+This is the first release of the nam-cpu-trainer fork: NAM-BOT with a **native training engine** alongside the original Conda/PyTorch one. See the [changelog](CHANGELOG.md) for individual fixes and the [README](README.md) to get started.
+
+### A training engine with no Conda, Python, or PyTorch
+
+Set **Training Engine** in Settings → Backend to **nam-cpu-trainer** and press **Download & Install**: the app fetches the official native trainer for your system, verifies it, and you are ready to train on the CPU (SIMD, all physical cores) or a Vulkan GPU. Everything you know from NAM-BOT keeps working — the queue, presets, auto latency alignment, live ESR charts, auto-convergence stopping, mid-run export, and reports.
+
+- **One-click setup**: no Conda environment, no pip, no PyTorch builds. The Setup Guide's new "Native engine (easiest)" section walks the whole path.
+- **Tune for this computer**: about 20 seconds of measurements (trainer 0.5.0+) that let Auto device mode pick the faster of CPU or GPU for each model size.
+- **Per-size early stopping**: on trainer 0.5.0+, each model size stops itself once it settles, instead of training to the safety cap.
+- **Smart about many-core CPUs**: the trainer pins one thread per physical core by default; hyper-threading rarely helps, and the CPU Threads setting lets you leave room for other work. The guides explain what to try.
+
+![NAM-BOT Dashboard with active training and environment checks](docs/screenshots/dashboard.png)
+
+*Screenshots show example sessions using recorded training curves.*
+
+### Faster first models with A2 Lite
+
+The new **A2 Lite** preset trains only the small 3-channel tier instead of the Full+Lite pair — much faster captures that are ideal for quick checks, pedals, and preamps. All the other packed presets remain, and switching engines never touches your job list.
+
+### Both engines, side by side
+
+Diagnostics, Settings, the Setup Guide, and the documentation now explain each engine separately: what each check inspects, what a repaired setup looks like, and when you still want the Conda engine (LSTM presets, experimental 12/20-channel tiers). About credits the original author and the GPL-3.0 nam-cpu-trainer project the app downloads on demand.
+
 ## 0.7.0
 
 Since **0.6.0**, NAM-BOT has gained a redesigned workspace, larger packed models, and more control over training and exports. This overview includes the intervening 0.6.x updates. See the [changelog](CHANGELOG.md) for individual fixes and the [README](README.md) to get started.

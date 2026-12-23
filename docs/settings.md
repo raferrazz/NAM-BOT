@@ -1,14 +1,23 @@
 # Settings
 
-Settings controls the Conda environment NAM-BOT uses, default folders and author details, and a few application preferences. Use the **Backend**, **Folders**, **Author**, and **Application** tabs to jump between sections. Development builds also have a [Google Colab](#google-colab-in-development) section.
+Settings controls the training engine NAM-BOT uses, default folders and author details, and a few application preferences. Use the **Backend**, **Folders**, **Author**, and **Application** tabs to jump between sections. Development builds also have a [Google Colab](#google-colab-in-development) section.
 
 Changes save automatically after a short pause. The toolbar shows **Unsaved changes**, **Saving...**, or **Saved**. There is no Save Settings button. If saving fails, the toolbar displays the error; resolve it before relying on the new values.
 
 A field keeps exactly what you type while you are editing it. If you leave **Conda Executable Path** or **Environment Name** empty, NAM-BOT saves the default (`conda.exe` on Windows, `conda` on macOS, and `nam`) and shows it once you move to another field.
 
-Changing notifications, author details, the default preset, the results-folder option, or the output folder keeps your existing diagnostic results. Changing the Conda environment or workspace location clears those results, including the ones saved from earlier sessions. Diagnostics checks the new setup when you next open it, and the Dashboard shows **Not checked** until then.
+Changing notifications, author details, the default preset, the results-folder option, or the output folder keeps your existing diagnostic results. Changing the training engine, the Conda environment, the nam-cpu-trainer executable, or the workspace location clears those results, including the ones saved from earlier sessions. Diagnostics checks the new setup when you next open it, and the Dashboard shows **Not checked** until then.
 
-## Connect your training environment
+## Choose the training engine
+
+**Training Engine** in the Backend section selects which trainer runs jobs:
+
+- **nam-cpu-trainer (native CPU / Vulkan GPU)** uses the single-executable native trainer. Point **nam-cpu-trainer Executable Path** at it (or leave it empty to use the one Auto-detect finds on `PATH`), then press **Test / Verify Binary** to confirm the version and whether Vulkan GPU training is available. Choose a **Compute Device** and optionally limit **CPU Threads**. On nam-cpu-trainer 0.5.0+, **Tune for this computer** measures which device trains each model size fastest (about 20 seconds); the Auto device mode then uses those results automatically. No Conda, Python, or PyTorch is involved; see the [nam-cpu-trainer backend](nam-cpu-trainer-backend.md) page for how jobs map onto it.
+- **Conda / Python NAM** keeps the classic environment-based workflow below.
+
+On a fresh installation, NAM-BOT selects the native engine when it finds nam-cpu-trainer on the system.
+
+## Connect your training environment (Conda engine)
 
 NAM-BOT uses a Conda environment containing Python, PyTorch, and Neural Amp Modeler. If you have not installed those yet, follow the [Setup Guide](setup-guide.md).
 

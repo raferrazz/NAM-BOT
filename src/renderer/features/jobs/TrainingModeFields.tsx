@@ -4,7 +4,7 @@ import { DraftNumberInput } from '../../components/DraftInput'
 import { readWholeNumber } from '../../utils/number-input'
 
 const EPOCHS_HELP = 'Number of epochs to train before saving the model. Reaching a convergence threshold will not stop a fixed-epoch run.'
-const MAXIMUM_EPOCHS_HELP = 'Stops and saves the model at this epoch if convergence has not stopped the run sooner. This required limit is remembered for future jobs.'
+const MAXIMUM_EPOCHS_HELP = 'Safety limit: stops and saves the model at this epoch if convergence has not stopped the run sooner. This required limit is remembered for future jobs. On the nam-cpu-trainer backend, packed model sizes train one after another and each size gets this many epochs at most.'
 
 interface TrainingModeFieldsProps {
   id: string

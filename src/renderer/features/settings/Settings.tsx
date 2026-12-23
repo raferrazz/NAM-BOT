@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import { areDesktopNotificationsAvailable, MACOS_NOTIFICATIONS_UNAVAILABLE } from '../../../shared/notifications'
-import { useAppStore, AppSettings } from '../../state/store'
+import { useAppStore, AppSettings, NamCpuTrainerBinaryCheckResult, NamCpuTrainerDownloadProgress, NamCpuTrainerReleaseInfo, NamCpuTrainerSetupResult, NamCpuTrainerTuneResult, NamCpuTrainerTuneOutputEvent } from '../../state/store'
 import { formatPresetArchitectureTag } from '../../state/types'
 import WorkspaceToolbar from '../../components/WorkspaceToolbar'
 import PropertySheet, { PropertySection } from '../../components/PropertySheet'
@@ -37,6 +37,16 @@ export default function Settings() {
   const [localSettings, setLocalSettings] = useState<AppSettings | null>(null)
   const [useCustomCondaPath, setUseCustomCondaPath] = useState(false)
   const [browseError, setBrowseError] = useState<string | null>(null)
+  const [namCpuTrainerVerification, setNamCpuTrainerVerification] = useState<NamCpuTrainerBinaryCheckResult | null>(null)
+  const [isVerifyingNamCpuTrainer, setIsVerifyingNamCpuTrainer] = useState(false)
+  const [namCpuTrainerDiscoveryError, setNamCpuTrainerDiscoveryError] = useState<string | null>(null)
+  const [namCpuTrainerReleaseInfo, setNamCpuTrainerReleaseInfo] = useState<NamCpuTrainerReleaseInfo | null>(null)
+  const [namCpuTrainerDownloadProgress, setNamCpuTrainerDownloadProgress] = useState<NamCpuTrainerDownloadProgress | null>(null)
+  const [isDownloadingNamCpuTrainer, setIsDownloadingNamCpuTrainer] = useState(false)
+  const [namCpuTrainerDownloadError, setNamCpuTrainerDownloadError] = useState<string | null>(null)
+  const [isTuningNamCpuTrainer, setIsTuningNamCpuTrainer] = useState(false)
+  const [namCpuTrainerTuneResult, setNamCpuTrainerTuneResult] = useState<NamCpuTrainerTuneResult | null>(null)
+  const [namCpuTrainerTuneLines, setNamCpuTrainerTuneLines] = useState<string[]>([])
   const saveTimerRef = useRef<number | null>(null)
   const latestSettingsRef = useRef<AppSettings | null>(null)
   const persistedSettingsRef = useRef<AppSettings | null>(null)
@@ -125,6 +135,141 @@ export default function Settings() {
     }
   }
 
+  const chooseNamCpuTrainerPath = async () => {
+    try {
+      setBrowseError(null)
+      const path = await window.namBot.settings.chooseNamCpuTrainerPath()
+      if (path) {
+        setNamCpuTrainerVerification(null)
+        setLocalSettings((current) => current ? { ...current, namCpuTrainerPath: path } : current)
+      }
+    } catch (error) {
+      setBrowseError(String(error))
+    }
+  }
+
+  const autoDetectNamCpuTrainer = async () => {
+    try {
+      setNamCpuTrainerDiscoveryError(null)
+      const discovery = await window.namBot.settings.discoverNamCpuTrainer() as { resolvedPath: string | null }
+      if (discovery.resolvedPath) {
+        setNamCpuTrainerVerification(null)
+        setLocalSettings((current) => current ? { ...current, namCpuTrainerPath: discovery.resolvedPath } : current)
+      } else {
+        setNamCpuTrainerDiscoveryError(
+          'nam-cpu-trainer was not found on PATH or in standard install locations. Browse for it, or install it from its GitHub releases.'
+        )
+      }
+    } catch (error) {
+      setNamCpuTrainerDiscoveryError(String(error))
+    }
+  }
+
+  const verifyNamCpuTrainer = async (pathOverride?: string): Promise<void> => {
+    if (!localSettings) return
+    try {
+      setIsVerifyingNamCpuTrainer(true)
+      setNamCpuTrainerDiscoveryError(null)
+      const result = await window.namBot.settings.verifyNamCpuTrainer(pathOverride ?? localSettings.namCpuTrainerPath) as NamCpuTrainerBinaryCheckResult
+      setNamCpuTrainerVerification(result)
+    } catch (error) {
+      setNamCpuTrainerDiscoveryError(String(error))
+    } finally {
+      setIsVerifyingNamCpuTrainer(false)
+    }
+  }
+
+  useEffect(() => {
+    if (localSettings?.trainingBackend !== 'nam-cpu-trainer' || namCpuTrainerReleaseInfo) {
+      return
+    }
+    let canceled = false
+    window.namBot.settings.getNamCpuTrainerReleaseInfo()
+      .then((info) => {
+        if (!canceled) {
+          setNamCpuTrainerReleaseInfo(info as NamCpuTrainerReleaseInfo)
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      canceled = true
+    }
+  }, [localSettings?.trainingBackend, namCpuTrainerReleaseInfo])
+
+  useEffect(() => {
+    const unsubscribe = window.namBot.events.onNamCpuTrainerDownloadProgress((progress) => {
+      setNamCpuTrainerDownloadProgress(progress as NamCpuTrainerDownloadProgress)
+    })
+    return unsubscribe
+  }, [])
+
+  useEffect(() => {
+    const unsubscribe = window.namBot.events.onNamCpuTrainerTuneOutput((event) => {
+      const line = (event as NamCpuTrainerTuneOutputEvent).line
+      if (typeof line === 'string') {
+        setNamCpuTrainerTuneLines((current) => [...current.slice(-60), line])
+      }
+    })
+    return unsubscribe
+  }, [])
+
+  const runTune = async (): Promise<void> => {
+    if (isTuningNamCpuTrainer) {
+      return
+    }
+    setIsTuningNamCpuTrainer(true)
+    setNamCpuTrainerTuneResult(null)
+    setNamCpuTrainerTuneLines([])
+    try {
+      const result = await window.namBot.settings.runNamCpuTrainerTune() as NamCpuTrainerTuneResult
+      setNamCpuTrainerTuneResult(result)
+    } catch (error) {
+      setNamCpuTrainerTuneResult({
+        ranAt: new Date().toISOString(),
+        ok: false,
+        exitCode: null,
+        durationMs: 0,
+        sizes: [],
+        cpu: null,
+        gpu: null,
+        threads: null,
+        savedTo: null,
+        reportText: '',
+        errorMessage: error instanceof Error ? error.message : String(error)
+      })
+    } finally {
+      setIsTuningNamCpuTrainer(false)
+    }
+  }
+
+  const downloadNamCpuTrainer = async (): Promise<void> => {
+    if (isDownloadingNamCpuTrainer) {
+      return
+    }
+    setIsDownloadingNamCpuTrainer(true)
+    setNamCpuTrainerDownloadError(null)
+    setNamCpuTrainerDownloadProgress({ phase: 'checking', version: null, receivedBytes: null, totalBytes: null, message: 'Checking the latest nam-cpu-trainer release...' })
+    try {
+      const result = await window.namBot.settings.downloadNamCpuTrainer() as NamCpuTrainerSetupResult
+      if (result.ok && result.installedPath) {
+        setNamCpuTrainerVerification(null)
+        setLocalSettings((current) => current ? { ...current, namCpuTrainerPath: result.installedPath } : current)
+        void verifyNamCpuTrainer(result.installedPath)
+        window.namBot.settings.getNamCpuTrainerReleaseInfo()
+          .then((info) => setNamCpuTrainerReleaseInfo(info as NamCpuTrainerReleaseInfo))
+          .catch(() => undefined)
+      } else {
+        setNamCpuTrainerDownloadError(result.errorMessage ?? 'The download failed.')
+        setNamCpuTrainerDownloadProgress(null)
+      }
+    } catch (error) {
+      setNamCpuTrainerDownloadError(String(error))
+      setNamCpuTrainerDownloadProgress(null)
+    } finally {
+      setIsDownloadingNamCpuTrainer(false)
+    }
+  }
+
   const chooseDirectory = async (field: 'defaultOutputRoot' | 'defaultWorkspaceRoot') => {
     try {
       setBrowseError(null)
@@ -170,119 +315,341 @@ export default function Settings() {
         {browseError && <p role="alert" className="operation-error">Could not open the picker: {browseError}</p>}
         <PropertySection id="settings-backend" title="Backend">
           <div className="property-row">
-            <label className="form-label" htmlFor="settings-conda">Conda Executable Path</label>
-            <div className="property-control">
-              {condaDiscovery?.isOnPath && (
-                <div className="property-mode-controls" role="group" aria-label="Conda executable source">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-secondary"
-                    title="Use the Conda executable discovered on the system PATH."
-                    aria-pressed={!useCustomCondaPath}
-                    onClick={() => {
-                      setUseCustomCondaPath(false)
-                      setLocalSettings({ ...localSettings, condaExecutablePath: window.namBot.platform === 'win32' ? 'conda.exe' : 'conda' })
-                    }}
-                  >
-                    Use PATH
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-secondary"
-                    title="Choose a specific Conda executable instead of the one on PATH."
-                    aria-pressed={useCustomCondaPath}
-                    onClick={() => {
-                      setUseCustomCondaPath(true)
-                    }}
-                  >
-                    Custom Path
-                  </button>
-                </div>
-              )}
-              <div className="property-input-action">
-                <DraftTextInput
-                  title="Path to the Conda executable used to launch the training environment."
-                  id="settings-conda"
-                  className="form-input"
-                  value={displayedCondaPath}
-                  onValueChange={(text) => {
-                    setLocalSettings({ ...localSettings, condaExecutablePath: text || null })
-                  }}
-                  placeholder={window.namBot.platform === 'win32' ? 'C:\\Users\\...\\miniconda3\\Scripts\\conda.exe' : '/opt/homebrew/bin/conda'}
-                  disabled={usingPathConda}
-                />
-                <button className="btn btn-secondary" onClick={chooseCondaPath} disabled={usingPathConda}>
-                  Browse
-                </button>
-              </div>
-              {usingPathConda && condaDiscovery?.resolvedPath && (
-                <p className="property-hint">
-                  Using Conda from PATH: {condaDiscovery.resolvedPath}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="property-row">
-            <label className="form-label" htmlFor="settings-backend-mode">Backend Mode</label>
+            <label className="form-label" htmlFor="settings-training-engine">Training Engine</label>
             <div className="property-control">
               <select
-                title="Select an existing Conda environment by its name or by the full path to its folder."
-                id="settings-backend-mode"
+                title="Choose which trainer runs jobs: the native nam-cpu-trainer binary (CPU SIMD or Vulkan GPU, no Python needed), or the Conda/Python NAM environment."
+                id="settings-training-engine"
                 className="form-select"
-                value={localSettings.backendMode}
+                value={localSettings.trainingBackend ?? 'conda'}
                 onChange={(e) => {
-                  const backendMode = e.target.value
-                  if (backendMode === 'conda-name' || backendMode === 'conda-prefix') setLocalSettings({ ...localSettings, backendMode })
+                  const trainingBackend = e.target.value
+                  if (trainingBackend === 'nam-cpu-trainer' || trainingBackend === 'conda') {
+                    setNamCpuTrainerVerification(null)
+                    setLocalSettings({ ...localSettings, trainingBackend })
+                  }
                 }}
               >
-                <option value="conda-name">Conda Environment Name</option>
-                <option value="conda-prefix">Conda Environment Prefix</option>
+                <option value="nam-cpu-trainer">nam-cpu-trainer (native CPU / Vulkan GPU)</option>
+                <option value="conda">Conda / Python NAM</option>
               </select>
+              <p className="property-hint">
+                nam-cpu-trainer trains without Conda, Python or PyTorch. Conda / Python NAM uses the classic neural-amp-modeler environment.
+              </p>
             </div>
           </div>
 
-          {localSettings.backendMode === 'conda-name' && (
-            <div className="property-row">
-              <label className="form-label" htmlFor="settings-environment-name">Environment Name</label>
-              <div className="property-control">
-                <DraftTextInput
-                  title="Name of the Conda environment where Neural Amp Modeler and PyTorch are installed."
-                  id="settings-environment-name"
-                  className="form-input"
-                  value={localSettings.environmentName || ''}
-                  onValueChange={(text) => {
-                    setLocalSettings({ ...localSettings, environmentName: text || null })
-                  }}
-                  placeholder="nam"
-                />
+          {localSettings.trainingBackend === 'nam-cpu-trainer' && (
+            <>
+              <div className="property-row">
+                <label className="form-label" htmlFor="settings-nam-cpu-trainer-path">nam-cpu-trainer Executable Path</label>
+                <div className="property-control">
+                  <div className="property-input-action">
+                    <DraftTextInput
+                      title="Path to the nam-cpu-trainer executable used to train without Conda or Python."
+                      id="settings-nam-cpu-trainer-path"
+                      className="form-input"
+                      value={localSettings.namCpuTrainerPath || ''}
+                      onValueChange={(text) => {
+                        setNamCpuTrainerVerification(null)
+                        setLocalSettings({ ...localSettings, namCpuTrainerPath: text || null })
+                      }}
+                      placeholder={window.namBot.platform === 'win32' ? 'C:\\Users\\...\\nam-cpu-trainer\\nam-cpu-trainer.exe' : '/usr/local/bin/nam-cpu-trainer'}
+                    />
+                    <button className="btn btn-secondary" onClick={() => void autoDetectNamCpuTrainer()}>
+                      Auto-detect
+                    </button>
+                    <button className="btn btn-secondary" onClick={chooseNamCpuTrainerPath}>
+                      Browse
+                    </button>
+                    <button
+                      className="btn btn-primary"
+                      title="Download the latest official nam-cpu-trainer release for this system from GitHub, unpack it and point NAM-BOT at it. nam-cpu-trainer is GPL-3.0-licensed software by Mike Oliphant."
+                      onClick={() => void downloadNamCpuTrainer()}
+                      disabled={isDownloadingNamCpuTrainer}
+                    >
+                      {isDownloadingNamCpuTrainer ? 'Downloading' : 'Download & Install'}
+                      <WorkingIndicator active={isDownloadingNamCpuTrainer} />
+                    </button>
+                  </div>
+                  {isDownloadingNamCpuTrainer && namCpuTrainerDownloadProgress && (
+                    <div className="ui-text-body" role="status" style={{ marginTop: '8px' }}>
+                      <p>
+                        {namCpuTrainerDownloadProgress.message ?? 'Working...'}
+                        {namCpuTrainerDownloadProgress.phase === 'downloading'
+                          && namCpuTrainerDownloadProgress.receivedBytes != null
+                          && namCpuTrainerDownloadProgress.totalBytes != null
+                          && namCpuTrainerDownloadProgress.totalBytes > 0
+                          ? ` (${Math.round((namCpuTrainerDownloadProgress.receivedBytes / namCpuTrainerDownloadProgress.totalBytes) * 100)}%)`
+                          : ''}
+                      </p>
+                    </div>
+                  )}
+                  {namCpuTrainerDownloadError && <p role="alert" className="operation-error">{namCpuTrainerDownloadError}</p>}
+                  {namCpuTrainerDiscoveryError && <p role="alert" className="operation-error">{namCpuTrainerDiscoveryError}</p>}
+                  <p className="property-hint">
+                    Leave empty to use the nam-cpu-trainer found on PATH, or click Download &amp; Install to fetch the latest
+                    official release from GitHub automatically (nam-cpu-trainer is GPL-3.0 software by Mike Oliphant).
+                    {namCpuTrainerReleaseInfo?.checkStatus === 'ok' && namCpuTrainerReleaseInfo.version
+                      ? ` Latest release: v${namCpuTrainerReleaseInfo.version}${namCpuTrainerReleaseInfo.assetSizeBytes != null ? ` (${Math.round(namCpuTrainerReleaseInfo.assetSizeBytes / (1024 * 1024))} MiB download)` : ''}.`
+                      : ''}
+                  </p>
+                </div>
               </div>
-            </div>
+
+              <div className="property-row">
+                <label className="form-label" htmlFor="settings-nam-cpu-trainer-device">Compute Device</label>
+                <div className="property-control">
+                  <select
+                    title="Where nam-cpu-trainer trains: automatically pick the GPU when usable, force the Vulkan GPU, or stay on the CPU."
+                    id="settings-nam-cpu-trainer-device"
+                    className="form-select"
+                    value={localSettings.namCpuTrainerComputeDevice ?? 'auto'}
+                    onChange={(e) => {
+                      const device = e.target.value
+                      if (device === 'auto' || device === 'gpu' || device === 'cpu') {
+                        setLocalSettings({ ...localSettings, namCpuTrainerComputeDevice: device })
+                      }
+                    }}
+                  >
+                    <option value="auto">Auto (GPU when usable)</option>
+                    <option value="gpu">Vulkan GPU</option>
+                    <option value="cpu">CPU</option>
+                  </select>
+                  <p className="property-hint">
+                    "Auto" uses nam-cpu-trainer's saved tuning results to pick the fastest device per model size.
+                    Run "Tune for this computer" below after installing or updating the trainer (requires v0.5.0+).
+                  </p>
+                </div>
+              </div>
+
+              <div className="property-row">
+                <label className="form-label" htmlFor="settings-nam-cpu-trainer-threads">CPU Threads</label>
+                <div className="property-control">
+                  <DraftTextInput
+                    title="Number of CPU threads nam-cpu-trainer uses. Empty uses all physical cores."
+                    id="settings-nam-cpu-trainer-threads"
+                    className="form-input"
+                    inputMode="numeric"
+                    value={localSettings.namCpuTrainerThreads == null ? '' : String(localSettings.namCpuTrainerThreads)}
+                    onValueChange={(text) => {
+                      const trimmed = text.trim()
+                      const parsed = Number.parseInt(trimmed, 10)
+                      setLocalSettings({
+                        ...localSettings,
+                        namCpuTrainerThreads: trimmed.length > 0 && Number.isFinite(parsed) && parsed > 0 ? parsed : null
+                      })
+                    }}
+                    placeholder="All physical cores"
+                  />
+                  <p className="property-hint">
+                    Empty uses every physical core, one thread each — usually the fastest choice. Chips with
+                    hyper-threading (for example 14 cores / 28 hardware threads) train 14 threads by default; extra
+                    logical cores rarely help this workload, so only set a number to leave room for other work or to
+                    experiment on your machine.
+                  </p>
+                </div>
+              </div>
+
+              <div style={{ marginTop: '16px' }}>
+                <button
+                  className="btn btn-secondary"
+                  title="Run nam-cpu-trainer --version and its GPU check to confirm the binary works and show its compute capabilities."
+                  onClick={() => void verifyNamCpuTrainer()}
+                  disabled={isVerifyingNamCpuTrainer}
+                >
+                  {isVerifyingNamCpuTrainer ? 'Testing' : 'Test / Verify Binary'}
+                  <WorkingIndicator active={isVerifyingNamCpuTrainer} />
+                </button>
+                {' '}
+                <button
+                  className="btn btn-secondary"
+                  title="Run nam-cpu-trainer --tune (about 20 seconds): it times the CPU and GPU for each model size and saves the fastest choice, which Auto compute mode then uses. Requires nam-cpu-trainer v0.5.0 or newer."
+                  onClick={() => void runTune()}
+                  disabled={isTuningNamCpuTrainer || isDownloadingNamCpuTrainer}
+                >
+                  {isTuningNamCpuTrainer ? 'Tuning' : 'Tune for this computer'}
+                  <WorkingIndicator active={isTuningNamCpuTrainer} />
+                </button>
+
+                {isTuningNamCpuTrainer && (
+                  <div className="ui-text-body" role="status" style={{ marginTop: '8px' }}>
+                    <p>Running nam-cpu-trainer --tune. This times the CPU and GPU for each model size; it takes about 20 seconds on a fast GPU, longer on a slow one.</p>
+                    {namCpuTrainerTuneLines.length > 0 && (
+                      <pre className="reference-code" style={{ maxHeight: '180px', overflowY: 'auto' }}>
+                        {namCpuTrainerTuneLines.join('\n')}
+                      </pre>
+                    )}
+                  </div>
+                )}
+
+                {namCpuTrainerTuneResult && (
+                  <div className="ui-text-body" style={{ marginTop: '8px' }} role="status">
+                    {namCpuTrainerTuneResult.errorMessage ? (
+                      <p style={{ color: 'var(--neon-magenta)' }}>{namCpuTrainerTuneResult.errorMessage}</p>
+                    ) : (
+                      <>
+                        <p>
+                          Tuning finished in {Math.round(namCpuTrainerTuneResult.durationMs / 100) / 10} s.
+                          {namCpuTrainerTuneResult.sizes.length > 0 && (
+                            <> Fastest per model size: {namCpuTrainerTuneResult.sizes.map((size) => `${size.channels} ch: ${size.fastest === 'cpu' ? 'CPU' : size.fastest === 'gpu' ? 'GPU' : 'GPU (uniform weights)'}`).join(', ')}.</>
+                          )}
+                        </p>
+                        {namCpuTrainerTuneResult.savedTo && (
+                          <p>Results saved to {namCpuTrainerTuneResult.savedTo}. Training with compute device "Auto" now picks the fastest device for each model size.</p>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {namCpuTrainerVerification && (
+                  <div className="ui-text-body" style={{ marginTop: '8px' }} role="status">
+                    {namCpuTrainerVerification.errorMessage ? (
+                      <p style={{ color: 'var(--neon-magenta)' }}>{namCpuTrainerVerification.errorMessage}</p>
+                    ) : (
+                      <>
+                        <p>
+                          nam-cpu-trainer {namCpuTrainerVerification.version} at {namCpuTrainerVerification.path}
+                        </p>
+                        {namCpuTrainerVerification.versionWarning && (
+                          <p style={{ color: 'var(--neon-magenta)' }}>{namCpuTrainerVerification.versionWarning}</p>
+                        )}
+                        {namCpuTrainerVerification.gpuCheck.ran && (
+                          <p>
+                            {namCpuTrainerVerification.gpuCheck.gpuAvailable === true
+                              ? `Vulkan GPU verified${namCpuTrainerVerification.gpuCheck.gpuName ? `: ${namCpuTrainerVerification.gpuCheck.gpuName}` : ''}. GPU training is available.`
+                              : namCpuTrainerVerification.gpuCheck.gpuAvailable === false
+                                ? 'No usable Vulkan GPU was detected. Training will use the CPU.'
+                                : 'The GPU check was inconclusive. Training will pick the device automatically.'}
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
           )}
 
-          {localSettings.backendMode === 'conda-prefix' && (
-            <div className="property-row">
-              <label className="form-label" htmlFor="settings-environment-prefix">Environment Prefix Path</label>
-              <div className="property-control">
-                <input
-                  title="Full path to the Conda environment folder, not its Python executable."
-                  id="settings-environment-prefix"
-                  type="text"
-                  className="form-input"
-                  value={localSettings.environmentPrefixPath || ''}
-                  onChange={(e) => {
-                    setLocalSettings({ ...localSettings, environmentPrefixPath: e.target.value || null })
-                  }}
-                  placeholder={window.namBot.platform === 'win32' ? 'C:\\Users\\...\\miniconda3\\envs\\nam' : '/path/to/miniconda3/envs/nam'}
-                />
+          {localSettings.trainingBackend !== 'nam-cpu-trainer' && (
+            <>
+              <div className="property-row">
+                <label className="form-label" htmlFor="settings-conda">Conda Executable Path</label>
+                <div className="property-control">
+                  {condaDiscovery?.isOnPath && (
+                    <div className="property-mode-controls" role="group" aria-label="Conda executable source">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-secondary"
+                        title="Use the Conda executable discovered on the system PATH."
+                        aria-pressed={!useCustomCondaPath}
+                        onClick={() => {
+                          setUseCustomCondaPath(false)
+                          setLocalSettings({ ...localSettings, condaExecutablePath: window.namBot.platform === 'win32' ? 'conda.exe' : 'conda' })
+                        }}
+                      >
+                        Use PATH
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-secondary"
+                        title="Choose a specific Conda executable instead of the one on PATH."
+                        aria-pressed={useCustomCondaPath}
+                        onClick={() => {
+                          setUseCustomCondaPath(true)
+                        }}
+                      >
+                        Custom Path
+                      </button>
+                    </div>
+                  )}
+                  <div className="property-input-action">
+                    <DraftTextInput
+                      title="Path to the Conda executable used to launch the training environment."
+                      id="settings-conda"
+                      className="form-input"
+                      value={displayedCondaPath}
+                      onValueChange={(text) => {
+                        setLocalSettings({ ...localSettings, condaExecutablePath: text || null })
+                      }}
+                      placeholder={window.namBot.platform === 'win32' ? 'C:\\Users\\...\\miniconda3\\Scripts\\conda.exe' : '/opt/homebrew/bin/conda'}
+                      disabled={usingPathConda}
+                    />
+                    <button className="btn btn-secondary" onClick={chooseCondaPath} disabled={usingPathConda}>
+                      Browse
+                    </button>
+                  </div>
+                  {usingPathConda && condaDiscovery?.resolvedPath && (
+                    <p className="property-hint">
+                      Using Conda from PATH: {condaDiscovery.resolvedPath}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
+
+              <div className="property-row">
+                <label className="form-label" htmlFor="settings-backend-mode">Backend Mode</label>
+                <div className="property-control">
+                  <select
+                    title="Select an existing Conda environment by its name or by the full path to its folder."
+                    id="settings-backend-mode"
+                    className="form-select"
+                    value={localSettings.backendMode}
+                    onChange={(e) => {
+                      const backendMode = e.target.value
+                      if (backendMode === 'conda-name' || backendMode === 'conda-prefix') setLocalSettings({ ...localSettings, backendMode })
+                    }}
+                  >
+                    <option value="conda-name">Conda Environment Name</option>
+                    <option value="conda-prefix">Conda Environment Prefix</option>
+                  </select>
+                </div>
+              </div>
+
+              {localSettings.backendMode === 'conda-name' && (
+                <div className="property-row">
+                  <label className="form-label" htmlFor="settings-environment-name">Environment Name</label>
+                  <div className="property-control">
+                    <DraftTextInput
+                      title="Name of the Conda environment where Neural Amp Modeler and PyTorch are installed."
+                      id="settings-environment-name"
+                      className="form-input"
+                      value={localSettings.environmentName || ''}
+                      onValueChange={(text) => {
+                        setLocalSettings({ ...localSettings, environmentName: text || null })
+                      }}
+                      placeholder="nam"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {localSettings.backendMode === 'conda-prefix' && (
+                <div className="property-row">
+                  <label className="form-label" htmlFor="settings-environment-prefix">Environment Prefix Path</label>
+                  <div className="property-control">
+                    <input
+                      title="Full path to the Conda environment folder, not its Python executable."
+                      id="settings-environment-prefix"
+                      type="text"
+                      className="form-input"
+                      value={localSettings.environmentPrefixPath || ''}
+                      onChange={(e) => {
+                        setLocalSettings({ ...localSettings, environmentPrefixPath: e.target.value || null })
+                      }}
+                      placeholder={window.namBot.platform === 'win32' ? 'C:\\Users\\...\\miniconda3\\envs\\nam' : '/path/to/miniconda3/envs/nam'}
+                    />
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           <div style={{ marginTop: '16px' }}>
             <button
               className="btn btn-green"
-              title="Save the current settings and check that the selected environment can run the training backend."
+              title="Save the current settings and check that the selected training engine can run training."
               onClick={handleValidate}
               disabled={isBackendBusy}
             >

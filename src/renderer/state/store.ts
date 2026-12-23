@@ -81,11 +81,19 @@ function createUncheckedDiagnostics(): Record<DiagnosticResource, boolean> {
 
 export type BackendMode = 'conda-name' | 'conda-prefix'
 
+export type TrainingBackendKind = 'nam-cpu-trainer' | 'conda'
+
+export type NamCpuTrainerComputeDevice = 'auto' | 'gpu' | 'cpu'
+
 export interface AppSettings {
   condaExecutablePath: string | null
   backendMode: BackendMode
   environmentName: string | null
   environmentPrefixPath: string | null
+  trainingBackend: TrainingBackendKind
+  namCpuTrainerPath: string | null
+  namCpuTrainerComputeDevice: NamCpuTrainerComputeDevice
+  namCpuTrainerThreads: number | null
   defaultOutputRoot: string | null
   defaultWorkspaceRoot: string | null
   defaultPresetId: string
@@ -93,6 +101,93 @@ export interface AppSettings {
   notificationsEnabled: boolean
   defaultAuthorName: string
   defaultAuthorUrl: string
+}
+
+export interface NamCpuTrainerBinaryCheckResult {
+  checkedAt: string
+  path: string | null
+  pathExists: boolean
+  pathExecutable: boolean
+  versionOk: boolean
+  version: string | null
+  versionWarning?: string | null
+  versionOutput: string | null
+  gpuCheck: {
+    ran: boolean
+    ok: boolean | null
+    gpuAvailable: boolean | null
+    gpuName: string | null
+    output: string
+    errorMessage: string | null
+  }
+  errorMessage: string | null
+}
+
+export interface NamCpuTrainerBinaryDiscoverySummary {
+  checkedAt: string
+  isOnPath: boolean
+  resolvedPath: string | null
+  searchedLocations: string[]
+}
+
+export interface NamCpuTrainerReleaseInfo {
+  checkedAt: string
+  version: string | null
+  tag: string | null
+  releaseUrl: string | null
+  publishedAt: string | null
+  assetName: string | null
+  assetUrl: string | null
+  assetSizeBytes: number | null
+  checkStatus: 'ok' | 'no_asset_for_platform' | 'offline' | 'rate_limited' | 'error'
+  errorMessage: string | null
+}
+
+export interface NamCpuTrainerDownloadProgress {
+  phase: 'checking' | 'downloading' | 'extracting' | 'verifying' | 'done' | 'error'
+  version: string | null
+  receivedBytes: number | null
+  totalBytes: number | null
+  message: string | null
+}
+
+export interface NamCpuTrainerSetupResult {
+  ok: boolean
+  version: string | null
+  releaseTag: string | null
+  installedPath: string | null
+  installDirectory: string | null
+  errorMessage: string | null
+}
+
+/** One model size's outcome from a nam-cpu-trainer --tune run. */
+export interface NamCpuTrainerTunedSize {
+  channels: number
+  /** 'cpu' | 'gpu' | 'gpu-uniform', as reported by the trainer's "Fastest:" line. */
+  fastest: 'cpu' | 'gpu' | 'gpu-uniform'
+  /** The raw "Fastest: ..." line for display. */
+  detail: string
+}
+
+/** Final result of "Tune for this computer" (nam-cpu-trainer --tune). */
+export interface NamCpuTrainerTuneResult {
+  ranAt: string
+  ok: boolean
+  exitCode: number | null
+  durationMs: number
+  sizes: NamCpuTrainerTunedSize[]
+  cpu: string | null
+  gpu: string | null
+  threads: number | null
+  savedTo: string | null
+  reportText: string
+  errorMessage: string | null
+}
+
+/** Live output line from a running --tune process. */
+export interface NamCpuTrainerTuneOutputEvent {
+  index: number
+  line: string
 }
 
 export interface BackendCheckResult {

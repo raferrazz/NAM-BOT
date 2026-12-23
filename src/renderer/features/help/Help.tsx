@@ -4,8 +4,9 @@ import CopyableCodeBlock from '../../components/CopyableCodeBlock'
 import ColabGuideSection from '../colab/ColabGuideSection'
 
 const GUIDE_SECTIONS = [
-  { id: 'guide-existing', label: 'Existing setup' },
-  { id: 'guide-new', label: 'New environment' },
+  { id: 'guide-native', label: 'Native engine (easiest)' },
+  { id: 'guide-existing', label: 'Conda: existing setup' },
+  { id: 'guide-new', label: 'Conda: new environment' },
   { id: 'guide-colab', label: 'Google Colab' },
   { id: 'guide-links', label: 'Links' }
 ]
@@ -99,7 +100,7 @@ function renderGuideIntro(mode: GuideMode): JSX.Element {
     return (
       <p className="guide-note">
         <strong>Intel Mac:</strong> PyTorch ended official Intel Mac binaries after the 2.2 series; see the <a href="https://pytorch.org/blog/pytorch2-2/" target="_blank" rel="noopener noreferrer">PyTorch announcement</a>.
-        Use <strong>Existing setup</strong> to connect a compatible NAM environment when available. A fresh Intel environment needs compatible older dependencies and is not covered by the Apple Silicon instructions.
+        Use <strong>Conda: existing setup</strong> to connect a compatible NAM environment when available. A fresh Intel environment needs compatible older dependencies and is not covered by the Apple Silicon instructions.
       </p>
     )
   }
@@ -182,12 +183,71 @@ export default function Help() {
   return (
     <PropertySheet sections={GUIDE_SECTIONS} navigationLabel="Setup guide sections" className="reference-workspace setup-guide-workspace">
       <div className="panel editor-sheet">
-        <PropertySection id="guide-existing" title="Existing setup">
+        <PropertySection id="guide-native" title="Native engine (easiest)">
 
           <div className="guide-content ui-text-body">
             <p>
-              To train on this computer, connect a Conda environment containing Neural Amp Modeler and PyTorch.
-              If NAM already works here, use that environment. For cloud training, go to <strong>Google Colab</strong>.
+              The <strong>nam-cpu-trainer</strong> engine trains with a single native executable — <strong>no Conda, Python, or PyTorch</strong> —
+              on the CPU (SIMD, all physical cores) or a Vulkan-capable GPU, and produces standard <code>.nam</code> models.
+              Every NAM-BOT feature works with it: the job queue, presets, auto latency alignment, live ESR charts,
+              auto-convergence stopping, mid-run model export, and reports.
+            </p>
+            <p className="guide-note">
+              <strong>Recommended for most users.</strong> Setup takes about a minute. The Conda engine remains available for
+              LSTM presets and anything else Python-based; switching engines later keeps your jobs and presets.
+            </p>
+
+            <h3 className="guide-step-title">
+              1. Choose the engine
+            </h3>
+            <ol>
+              <li>Go to <strong>Settings</strong> in the left menu, then <strong>Backend</strong></li>
+              <li>Set <strong>Training Engine</strong> to <strong>nam-cpu-trainer (native CPU / Vulkan GPU)</strong></li>
+            </ol>
+
+            <h3 className="guide-step-title">
+              2. Install the trainer
+            </h3>
+            <ol>
+              <li>Click <strong>Download &amp; Install</strong>: NAM-BOT fetches the latest official nam-cpu-trainer release for your system from GitHub, unpacks it, verifies it, and points the executable path at it — no browser needed</li>
+              <li>Prefer a manual install? Use <strong>Auto-detect</strong> to find a trainer already on your system, or <strong>Browse</strong> to pick the executable yourself</li>
+            </ol>
+            <p className="guide-note">
+              <strong>Requirements:</strong> nam-cpu-trainer 0.4.0 or newer (0.5.0+ recommended for tuning and per-size early stopping).
+              Prebuilt releases cover Windows x64, Linux x64, and Apple Silicon Macs; Intel Macs need a build from source.
+            </p>
+
+            <h3 className="guide-step-title">
+              3. Verify and tune
+            </h3>
+            <ol>
+              <li>Press <strong>Test / Verify Binary</strong> to confirm the version and whether Vulkan GPU training is available</li>
+              <li>Leave <strong>Compute Device</strong> on <strong>Auto</strong>, or force the Vulkan GPU or CPU</li>
+              <li>On 0.5.0+, press <strong>Tune for this computer</strong> once: about 20 seconds of measurements that let Auto mode pick the fastest device for each model size</li>
+            </ol>
+
+            <h3 className="guide-step-title">
+              4. Check Diagnostics and create a job
+            </h3>
+            <ol>
+              <li>Open <strong>Diagnostics</strong> and press <strong>Re-check All</strong>: with the native engine, the Conda and Python checks are informational and never block queueing</li>
+              <li>Create a job exactly as with the Conda engine — see step 4, <strong>Create a job</strong>, in the Conda: existing setup section</li>
+              <li>Start with the <strong>A2 Standard</strong> preset, or <strong>A2 Lite</strong> for a much faster first result</li>
+            </ol>
+            <p>
+              The engine remembers your choice. If a job needs the Conda engine instead (an LSTM preset, for example), switch
+              <strong>Training Engine</strong> back — both engines can share the same job list.
+            </p>
+          </div>
+        </PropertySection>
+
+        <PropertySection id="guide-existing" title="Conda: existing setup">
+
+          <div className="guide-content ui-text-body">
+            <p>
+              To train on this computer with the <strong>Conda engine</strong>, connect a Conda environment containing Neural Amp Modeler and PyTorch.
+              If NAM already works here, use that environment. For the simpler native engine instead, see <strong>Native engine (easiest)</strong> above.
+              For cloud training, go to <strong>Google Colab</strong>.
             </p>
             <p>
               NAM-BOT checks package metadata before importing NAM or Lightning and blocks compromised Lightning versions <strong>2.6.2</strong> and <strong>2.6.3</strong>.
@@ -239,7 +299,7 @@ export default function Help() {
               <li>Go to <strong>Jobs</strong></li>
               <li>Choose <strong>New Job</strong>, or use <strong>Add audio files</strong> to add a captured output recording</li>
               <li>Choose <strong>Default</strong> input if you captured the bundled NAM V3 signal. Otherwise choose <strong>Custom</strong> and select the dry signal used for your recording. <strong>Save Default to Disk</strong> exports the bundled signal for making a new capture</li>
-              <li>Drop the captured recording onto <strong>Output Audio</strong> or choose <strong>Browse</strong>. Select a preset. The initial default, <strong>A2 Standard</strong>, uses Balanced auto convergence with a 2,000-epoch maximum and can finish earlier</li>
+              <li>Drop the captured recording onto <strong>Output Audio</strong> or choose <strong>Browse</strong>. Select a preset. The initial default, <strong>A2 Standard</strong>, uses Balanced auto convergence with a 2,000-epoch safety cap and can finish earlier; <strong>A2 Lite</strong> trains only the small 3-channel tier for much faster results</li>
               <li>Review latency, the model output folder, filename options, and optional PNG/HTML reports. <strong>Auto-align</strong> recognizes NAM signals; use a known manual delay for other inputs</li>
               <li>Choose <strong>Save Job</strong>, then <strong>Queue</strong> on the draft</li>
             </ol>
@@ -248,11 +308,12 @@ export default function Help() {
           </div>
         </PropertySection>
 
-        <PropertySection id="guide-new" title="Set up NAM from scratch">
+        <PropertySection id="guide-new" title="Conda: new environment">
 
           <div className="guide-content ui-text-body">
             <p>
-              To set up a new local environment, choose your hardware below. The PyTorch instructions change to match your selection.
+              To set up a new Conda environment, choose your hardware below. The PyTorch instructions change to match your selection.
+              New here? The <strong>Native engine</strong> section above skips all of this — no Conda or Python needed.
             </p>
 
             <div className="guide-toggle-grid">
@@ -291,7 +352,7 @@ export default function Help() {
                   2. Create a NAM environment
                 </h3>
                 <p>
-                  In Anaconda Prompt on Windows or Terminal on macOS, run these commands <strong>one at a time</strong>. If an environment named <code>nam</code> already exists, connect it through Existing setup or choose a different name here and in Settings.
+                  In Anaconda Prompt on Windows or Terminal on macOS, run these commands <strong>one at a time</strong>. If an environment named <code>nam</code> already exists, connect it through Conda: existing setup or choose a different name here and in Settings.
                 </p>
 
                 <CopyableCodeBlock
@@ -343,7 +404,7 @@ export default function Help() {
             <ol>
               <li>Go to <strong>Jobs</strong></li>
               <li>Choose <strong>New Job</strong></li>
-              <li>Match the input signal to the captured output recording, as described in Existing setup</li>
+              <li>Match the input signal to the captured output recording, as described in Conda: existing setup</li>
               <li>Review the preset, training mode, latency, and output options</li>
               <li>Click <strong>Save Job</strong>, then <strong>Queue</strong></li>
             </ol>
@@ -358,6 +419,9 @@ export default function Help() {
 
         <PropertySection id="guide-links" title="Links">
           <div className="guide-links">
+            <a href="https://github.com/mikeoliphant/nam-cpu-trainer" target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+              nam-cpu-trainer GitHub
+            </a>
             <a href="https://github.com/sdatkinson/neural-amp-modeler" target="_blank" rel="noopener noreferrer" className="btn btn-primary">
               NAM GitHub
             </a>
@@ -367,7 +431,7 @@ export default function Help() {
             <a href="https://pytorch.org/get-started/locally/" target="_blank" rel="noopener noreferrer" className="btn btn-green">
               PyTorch Install Guide
             </a>
-            <a href="https://github.com/daveotero/NAM-BOT/tree/main/docs" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
+            <a href="https://github.com/rafoooooooo/nam-bot/tree/main/docs" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
               NAM-BOT Guides
             </a>
           </div>

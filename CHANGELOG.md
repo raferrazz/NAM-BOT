@@ -7,8 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
+This is the first release of the nam-cpu-trainer fork: NAM-BOT with a native training engine.
+
 ### Added
 
+- **nam-cpu-trainer** training engine. Set **Training Engine** in Settings → Backend to train with the native nam-cpu-trainer executable — CPU SIMD or a Vulkan GPU — with no Conda, Python or PyTorch installed. Jobs keep the whole NAM-BOT workflow: queue, presets, auto latency alignment, live ESR charts, convergence early stopping, mid-run model export, `.nam` metadata, and reports. See [docs/nam-cpu-trainer-backend.md](docs/nam-cpu-trainer-backend.md).
+- **Download & Install** button in Settings → Backend: fetches the latest official nam-cpu-trainer release for your system from GitHub, unpacks it into NAM-BOT's own cache folder, verifies it and points the executable path at it — with live download progress, no browser needed. Older downloaded versions are cleaned up automatically, and nam-cpu-trainer binaries older than 0.4.0 are now rejected by validation with an upgrade suggestion.
+- **Tune for this computer** button in Settings → Backend (nam-cpu-trainer engine): runs `nam-cpu-trainer --tune` (about 20 seconds, requires v0.5.0+) with live output, and summarizes which device is fastest for each model size. The saved tuning results are used automatically by the Auto compute mode, so training picks the fastest of CPU/GPU per model size. Training runs now also surface the trainer's "--tune hasn't been run" warning as a message with a pointer to the button.
+- **A2 Lite** built-in preset: trains only the small 3-channel A2 tier instead of the Full+Lite pair, so captures finish much faster — ideal for quick checks, pedals and preamps.
+- **Native-engine setup guide**: the in-app Setup Guide opens with a "Native engine (easiest)" section that walks through choosing the engine, Download & Install, verifying the binary, tuning, and the first job — the same guided path the stock app gives the Conda engine. The README and the setup, diagnostics, settings, and backend guides cover both engines side by side, including a per-engine diagnostics table.
+- **Performance and CPU threads guidance**: the Settings hint and a new docs section explain that the native engine pins one thread per physical core (hyper-threading rarely helps this workload), when to lower the count, and how to compare per-epoch timings from the run log.
 - Choose **Training location** in Settings or the status bar. **Both** can train two jobs at once, one on this computer and one on Google Colab. Changing the location redirects waiting jobs and leaves active runs alone.
 
 ### Changed
@@ -17,10 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Google sign-in has a new confirmation page. Automatic GPU selection tries a standard L4 first, then a T4. The status bar shows where each active job is training.
 - NAM-BOT no longer runs its environment checks at launch, which started about ten Conda and Python processes each time. The Dashboard and status bar show the last saved results with the date they were checked, and opening Diagnostics runs fresh checks.
 - A2 jobs read the installed NAM version themselves when they start, instead of waiting for Diagnostics to run.
+- Project links (app updates, About, issue tracker, reports, guides) now point to this fork. About credits Dave Otero as the original author and lists nam-cpu-trainer's GPL-3.0 license, which the app honors by downloading it on demand and never bundling it.
 
 ### Fixed
 
+- **Auto-convergence runs on the nam-cpu-trainer engine no longer train to the epoch cap after a model size settles.** Two bugs stacked up: a per-size `--patience` stop set the run-level stopping flag, which froze convergence monitoring for every remaining model size (the "0.00% recent improvement but it never stopped" report), and `--patience` was never actually passed because the trainer's version was not probed at launch. Now the version is probed (cached) so v0.5.0+ trainers get `--patience` for the selected level (Fast 60 / Balanced 100 / Thorough 200 epochs without a new best ESR), a patience stop only ends that model size while monitoring continues, and a patience stop on the final size ends the whole run as an auto-convergence stop. The run banner also states that the epoch count is a safety cap and which patience applies.
+- Native-engine jobs no longer fail with "Commandline parse error: Unknown argument: --delay" on nam-cpu-trainer v0.4.0: the trainer is now invoked without `--delay` (NAM-BOT pre-aligns the audio itself, and no release needs the flag).
 - NAM-BOT tracks late GPU allocations after cancellation and keeps checking until it can confirm cleanup. Simultaneous local and Colab runs keep their results separate even when they share a name and output folder.
+- The nam-cpu-trainer runner now coalesces its live status files (`training-controls/convergence.json`, `packed_best.json`) to twice a second instead of writing both on every epoch line (each atomic write costs two fsyncs, so a fast trainer could outpace the runner and delay or miss a convergence stop on slow, loaded disks). Model changes, convergence qualification, patience stops, manual finishes, and run completion still flush immediately, and the UI polls these files on a slower cadence anyway, so nothing visible changes.
 
 ## [0.7.1] - 2026-10-30
 

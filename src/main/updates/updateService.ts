@@ -9,7 +9,7 @@ interface GitHubReleasePayload {
   html_url?: string
 }
 
-const GITHUB_LATEST_RELEASE_API_URL = 'https://api.github.com/repos/daveotero/nam-bot/releases/latest'
+const GITHUB_LATEST_RELEASE_API_URL = 'https://api.github.com/repos/rafoooooooo/nam-bot/releases/latest'
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000
 const SPOOF_UPDATE_VERSION_ENV = 'NAM_BOT_SPOOF_UPDATE_VERSION'
 const SPOOF_UPDATE_URL_ENV = 'NAM_BOT_SPOOF_UPDATE_URL'
@@ -79,7 +79,7 @@ function getSpoofedUpdateStatus(): UpdateStatus | null {
     return null
   }
 
-  const releaseUrl = process.env[SPOOF_UPDATE_URL_ENV]?.trim() || 'https://github.com/daveotero/nam-bot/releases/latest'
+  const releaseUrl = process.env[SPOOF_UPDATE_URL_ENV]?.trim() || 'https://github.com/rafoooooooo/nam-bot/releases/latest'
   return {
     currentVersion,
     lastCheckedAt: new Date().toISOString(),

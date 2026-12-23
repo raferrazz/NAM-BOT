@@ -1,14 +1,34 @@
 # Set up NAM-BOT
 
-To train on this computer, NAM-BOT needs a Conda environment containing Neural Amp Modeler and PyTorch. The desktop installer installs the app; the steps below prepare the Python environment that does the training. A2 presets require `neural-amp-modeler` 0.13.0 or newer.
+NAM-BOT can train with either of two engines, and you can switch between them at any time:
 
+- **nam-cpu-trainer (native engine)** — a single executable, with **no Conda, Python, or PyTorch**. It trains on the CPU (SIMD, all physical cores) or a Vulkan GPU. Setup takes about a minute with the built-in **Download & Install** button. Recommended for most users.
+- **Conda / PyTorch** — the Python environment running `neural-amp-modeler` itself. Needed for LSTM presets. A2 presets require `neural-amp-modeler` 0.13.0 or newer.
+
+- [Train with the native engine (no Conda or Python)](#train-with-the-native-engine-no-conda-or-python)
 - [Connect an existing NAM environment](#connect-an-existing-nam-environment)
 - [Create a new environment](#create-a-new-environment)
 - [Check Diagnostics](#check-diagnostics)
 - [Train your first model](#train-your-first-model)
 - [Troubleshoot setup](#troubleshoot-setup)
 
+Both engines keep the whole NAM-BOT workflow: the job queue, presets, auto latency alignment, live ESR charts, convergence early stopping, mid-run model export, `.nam` metadata, and reports. See [nam-cpu-trainer backend](nam-cpu-trainer-backend.md) for how jobs map onto the native engine.
+
 Development builds can also [train on a Google GPU](#train-on-google-colab-instead-in-development) without a local Python environment. That feature is not in a released version yet.
+
+## Train with the native engine (no Conda or Python)
+
+The native engine is the fastest path to a first model:
+
+1. Install the desktop app (below), then open **Settings > Backend**.
+2. Set **Training Engine** to **nam-cpu-trainer (native CPU / Vulkan GPU)**. On a fresh install, NAM-BOT selects it automatically when it finds the trainer on your system.
+3. Click **Download & Install**: NAM-BOT fetches the latest official [nam-cpu-trainer](https://github.com/mikeoliphant/nam-cpu-trainer) release for your system from GitHub, unpacks it into its own cache folder, verifies it, and points the executable path at it. Prefer a manual install? Use **Auto-detect** or **Browse** instead.
+4. Press **Test / Verify Binary** to confirm the version and whether Vulkan GPU training is available.
+5. Leave **Compute Device** on **Auto** and press **Tune for this computer** once (nam-cpu-trainer 0.5.0+, about 20 seconds): Auto mode then picks the fastest device for each model size on your exact hardware.
+6. Open **Diagnostics** and press **Re-check All**. With the native engine the Conda and Python checks are informational and never block queueing.
+7. Create a job as described in [Train your first model](#train-your-first-model). **A2 Standard** is the usual starting point; **A2 Lite** trains only the small 3-channel tier and finishes much faster.
+
+nam-cpu-trainer 0.4.0 or newer is required (0.5.0+ recommended). Prebuilt releases cover Windows x64, Linux x64, and Apple Silicon Macs; Intel Macs need a build from source. nam-cpu-trainer is GPL-3.0 software by Mike Oliphant — NAM-BOT only downloads it to your machine and never bundles or redistributes it.
 
 ## Train on Google Colab instead (in development)
 
@@ -24,7 +44,7 @@ The in-app **Setup Guide** has the same steps under **Train on Google Colab**. T
 
 ## Install the desktop app
 
-Download a build from [NAM-BOT releases](https://github.com/daveotero/nam-bot/releases). Use the Windows installer for Windows, or the matching Apple Silicon (`arm64`) or Intel (`x64`) DMG for macOS. On Mac, open the DMG and move NAM-BOT into Applications before launching it.
+Download a build from [NAM-BOT releases](https://github.com/rafoooooooo/nam-bot/releases). Use the Windows installer for Windows, or the matching Apple Silicon (`arm64`) or Intel (`x64`) DMG for macOS. On Mac, open the DMG and move NAM-BOT into Applications before launching it.
 
 If macOS blocks an unsigned download, follow [Apple's instructions for opening apps safely](https://support.apple.com/en-us/102445). Only allow an app after checking where it came from.
 
@@ -34,7 +54,7 @@ No uninstall is needed. Finish any training and close both installed and develop
 
 For a safety backup, use **File → Open Logs Folder** before closing the app. Go up one folder to the application-data directory and copy that whole directory after the app is closed. On Windows it is normally `%APPDATA%\nam-bot`. Models and workspaces stored elsewhere need separate backups.
 
-Preview installers are attached to **Preview** prereleases on the [Releases page](https://github.com/daveotero/nam-bot/releases). Choose the Windows `NAM-BOT-Setup-…-Win64.exe`, not the portable ZIP, to update the installed app and its shortcuts. A packaged preview is still **NAM-BOT**: it replaces the stable installation and shares its settings, rather than installing a separate **NAM-BOT Dev** app. Keep the previous installer and your data backup if you plan to return to stable; older versions may not understand data written by future previews.
+Preview installers are attached to **Preview** prereleases on the [Releases page](https://github.com/rafoooooooo/nam-bot/releases). Choose the Windows `NAM-BOT-Setup-…-Win64.exe`, not the portable ZIP, to update the installed app and its shortcuts. A packaged preview is still **NAM-BOT**: it replaces the stable installation and shares its settings, rather than installing a separate **NAM-BOT Dev** app. Keep the previous installer and your data backup if you plan to return to stable; older versions may not understand data written by future previews.
 
 If Windows still shows **Electron**, unpin the stale Start/taskbar entry. Open `shell:programs` through Win+R and remove only the incorrect Electron shortcut that targets NAM-BOT's development `node_modules\electron\dist\electron.exe`. Keep the installer-created NAM-BOT shortcut. Launch the installed NAM-BOT from that shortcut and pin it again. Restart an updated development checkout with `npm run dev` (hot reload) or `npm run build` followed by `npm run preview` (compiled app); its taskbar entry is **NAM-BOT Dev**. If Start still shows a cached label after replacing the pins, sign out and back in. See [Windows application identity](desktop-shell.md#windows-application-identity).
 
@@ -183,20 +203,20 @@ Return to NAM-BOT and [connect this environment in Settings](#connect-an-existin
 
 ## Check Diagnostics
 
-Open **Diagnostics**. Opening it runs the checks; choose **Re-check All** after changing an environment or installing packages.
+Open **Diagnostics**. Opening it runs the checks; choose **Re-check All** after changing an engine or installing packages.
 
 ![Diagnostics showing Backend, Accelerator, Training Launch, and NAM Version checks passing](./screenshots/diagnostics.png)
 
 The screenshot uses an example NVIDIA setup. Your accelerator and environment details will reflect your own machine.
 
-| Check | What you need |
-| --- | --- |
-| Backend | NAM-BOT can reach Conda, the selected environment, Python, and NAM. |
-| Accelerator | PyTorch sees the GPU you intend to use. CPU-only status is expected for the Standard path. |
-| Training Launch | NAM-BOT can start the terminal process used by training and write to the workspace. |
-| NAM Version | Version 0.13.0 or newer for A2 presets. |
+| Check | What you need (Conda engine) | What you need (native engine) |
+| --- | --- | --- |
+| Backend | NAM-BOT can reach Conda, the selected environment, Python, and NAM. | The nam-cpu-trainer binary exists, is executable, and answers `--version` (0.4.0+). |
+| Accelerator | PyTorch sees the GPU you intend to use. CPU-only status is expected for the Standard path. | nam-cpu-trainer's own GPU check reports whether Vulkan training is available. |
+| Training Launch | NAM-BOT can start the terminal process used by training and write to the workspace. | The binary verifies again and the workspace folder is writable. |
+| NAM Version | Version 0.13.0 or newer for A2 presets. | Not required — the check is informational for the native engine. |
 
-If a check fails, follow the primary repair sequence in **Actions**, including any installation commands, then choose **Re-check All**. Backend readiness alone does not confirm that the training process can launch.
+With the native engine selected, the Conda and Python checks become informational ("not required") and never block queueing. If a check fails, follow the primary repair sequence in **Actions**, including any installation commands, then choose **Re-check All**. Backend readiness alone does not confirm that the training process can launch.
 
 For more detail, see the [Diagnostics guide](diagnostics.md).
 
@@ -220,6 +240,8 @@ After restarting NAM-BOT, choose **Resume Queue** to continue saved waiting jobs
 | Problem | Next step |
 | --- | --- |
 | Conda works in your terminal but NAM-BOT cannot find it | Set the full Conda executable path in Settings. On Windows, use `where.exe conda` in Anaconda Prompt to help locate it; choose the executable rather than a batch wrapper. |
+| nam-cpu-trainer is not found or fails to verify | Use **Download & Install** in Settings > Backend, or point the executable path at the trainer manually. The binary must be 0.4.0 or newer; older versions are rejected with an upgrade suggestion. |
+| Vulkan GPU is not detected by the native engine | Update your GPU driver, then run **Test / Verify Binary** again. Training falls back to the CPU, which is expected on machines without a Vulkan-capable GPU. |
 | NAM is installed, but Diagnostics checks a different environment | Compare Settings with `conda env list`. In that environment, `python -m pip show neural-amp-modeler` confirms the installed package. |
 | Backend passes but Training Launch fails | Follow the Training Launch action in Diagnostics. On macOS, run the app from Applications; also check that Workspace Root is writable. |
 | The expected GPU is missing | Revisit the matching PyTorch installation path above. Installing NAM by itself does not confirm the right GPU build or driver. |

@@ -6,7 +6,7 @@ This page covers platform behavior and packaging for contributors. For connectin
 
 ## Install and open the app
 
-Download the DMG for your Mac from [GitHub Releases](https://github.com/daveotero/nam-bot/releases/latest), open it, and copy NAM-BOT to Applications. The files are named `NAM-BOT-{version}-macOS-arm64.dmg` and `NAM-BOT-{version}-macOS-x64.dmg`.
+Download the DMG for your Mac from [GitHub Releases](https://github.com/rafoooooooo/nam-bot/releases/latest), open it, and copy NAM-BOT to Applications. The files are named `NAM-BOT-{version}-macOS-arm64.dmg` and `NAM-BOT-{version}-macOS-x64.dmg`.
 
 CI builds are not Developer ID signed or notarized, so macOS may block the first launch. If you trust the download, Apple's documented exception process is to try opening the app, then go to **System Settings > Privacy & Security > Open Anyway** and confirm **Open**. See [Apple's current first-launch guidance](https://support.apple.com/en-us/102445) for the warning shown on your Mac.
 

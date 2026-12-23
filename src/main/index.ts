@@ -44,8 +44,8 @@ if (!ownsInstance) app.exit(0)
 log.initialize()
 
 const isDev = !app.isPackaged
-const PROJECT_URL = 'https://github.com/daveotero/nam-bot'
-const ISSUE_TRACKER_URL = 'https://github.com/daveotero/nam-bot/issues'
+const PROJECT_URL = 'https://github.com/rafoooooooo/nam-bot'
+const ISSUE_TRACKER_URL = 'https://github.com/rafoooooooo/nam-bot/issues'
 const NAM_GITHUB_URL = 'https://github.com/sdatkinson/neural-amp-modeler'
 const ACTIVE_JOB_STATUSES: JobStatus[] = ['preparing', 'running', 'stopping', 'finalizing']
 const TRAINING_POWER_SAVE_BLOCKER_TYPE = process.platform === 'win32'

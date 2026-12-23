@@ -10,6 +10,11 @@ import { join, dirname } from 'path'
 import { compareAppVersions } from '../../shared/version'
 import { buildTrainingMetricsScript } from './training-metrics-script'
 import {
+  inspectNamCpuTrainerAcceleratorDiagnostics,
+  inspectNamCpuTrainerTrainingLaunchDiagnostics,
+  validateNamCpuTrainerBackend
+} from './namCpuTrainer/binary'
+import {
   AcceleratorDiagnosticsSummary,
   AppSettings,
   BackendCheckResult,
@@ -928,6 +933,10 @@ function requestGracefulPtyStop(pty: IPty): void {
 }
 
 export async function validateBackend(settings: AppSettings): Promise<BackendValidationSummary> {
+  if (settings.trainingBackend === 'nam-cpu-trainer') {
+    return validateNamCpuTrainerBackend(settings)
+  }
+
   const results: BackendValidationSummary = {
     checkedAt: new Date().toISOString(),
     condaReachable: createCheckResult(false, 'unknown', 'Conda', 'Not checked'),
@@ -1361,6 +1370,10 @@ export async function inspectTorchRuntime(
 export async function inspectAcceleratorDiagnostics(
   settings: AppSettings
 ): Promise<AcceleratorDiagnosticsSummary> {
+  if (settings.trainingBackend === 'nam-cpu-trainer') {
+    return inspectNamCpuTrainerAcceleratorDiagnostics(settings)
+  }
+
   const hostNvidia = await detectHostNvidia()
 
   if (!settings.condaExecutablePath) {
@@ -1723,6 +1736,12 @@ export async function inspectAcceleratorDiagnostics(
 export async function inspectTrainingLaunchDiagnostics(
   settings: AppSettings
 ): Promise<TrainingLaunchDiagnosticsSummary> {
+  if (settings.trainingBackend === 'nam-cpu-trainer') {
+    return inspectNamCpuTrainerTrainingLaunchDiagnostics(settings, {
+      workspaceRootPath: resolveWorkspaceRoot(settings)
+    })
+  }
+
   const checks: TrainingLaunchCheckResult[] = []
   const appLocationCheck = createMacAppLocationCheck()
   if (appLocationCheck) {

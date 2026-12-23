@@ -4,7 +4,7 @@ Open **About** from the sidebar to see your NAM-BOT version, project links, cred
 
 The **What's New** line below your version opens the [release highlights](../WHATS_NEW.md) on GitHub, including when your app is already up to date.
 
-NAM-BOT is a desktop front end for [Neural Amp Modeler](https://github.com/sdatkinson/neural-amp-modeler), created by Steven Atkinson. NAM-BOT is released under the [MIT license](../LICENSE.md).
+NAM-BOT is a desktop front end for [Neural Amp Modeler](https://github.com/sdatkinson/neural-amp-modeler), created by Steven Atkinson. This fork adds the [nam-cpu-trainer](https://github.com/mikeoliphant/nam-cpu-trainer) native training engine by Mike Oliphant, which the app downloads on demand under its GPL-3.0 license. The original NAM-BOT is by [Dave Otero](https://github.com/daveotero/nam-bot) and is released under the [MIT license](../LICENSE.md), as are this fork's changes.
 
 ## Check for an app update
 
@@ -21,7 +21,7 @@ A result dialog appears in the app:
 - **No Updates Available** confirms that the check found no newer stable release.
 - **Update Check Failed** explains the error and includes the last successful check time when one is available. Retry when the connection is working.
 
-NAM-BOT checks GitHub's latest stable release. Preview releases are not offered by this check; you can find those on the [Releases page](https://github.com/daveotero/NAM-BOT/releases).
+NAM-BOT checks GitHub's latest stable release. Preview releases are not offered by this check; you can find those on the [Releases page](https://github.com/rafoooooooo/nam-bot/releases).
 
 Opening a release page does not install an update automatically. Download the package for your platform and follow the [installation steps](setup-guide.md#install-the-desktop-app).
 
@@ -37,4 +37,4 @@ A failed check keeps the last known result. If a manual check fails, the error d
 
 **Help → About NAM-BOT** on Windows, or **NAM-BOT → About NAM-BOT** on macOS, opens a compact version and license dialog. **Credits Screen** opens the full About page; **Project Website** opens the repository in your browser.
 
-App update checks do not update Python, PyTorch, or Neural Amp Modeler in your training environment. Use [Diagnostics](diagnostics.md) for the installed NAM version and [Setup](setup-guide.md) for environment updates.
+App update checks do not update nam-cpu-trainer, Python, PyTorch, or Neural Amp Modeler in your training environment. Use **Download & Install** in [Settings](settings.md) to update the native trainer, [Diagnostics](diagnostics.md) for the installed NAM version, and [Setup](setup-guide.md) for environment updates.

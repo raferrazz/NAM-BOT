@@ -24,6 +24,22 @@ export const CONVERGENCE_RULES: Readonly<Record<ConvergenceLevel, ConvergenceRul
 export const CONVERGENCE_CONFIRMATIONS = 5
 export const DEFAULT_CONVERGENCE_MAX_EPOCHS = 2000
 
+/**
+ * Per-model patience epochs handed to trainers that train packed model sizes
+ * one after another (nam-cpu-trainer). nam-cpu-trainer's stop file ends the
+ * whole run and skips any remaining sizes, so NAM-BOT's windowed-improvement
+ * monitor can only stop the run once the LAST size has converged; every
+ * earlier size relies on the trainer's own --patience (v0.5.0+), which stops
+ * just that size and lets the rest train. The values mirror each level's
+ * observation window: a size with no new best validation ESR for roughly a
+ * window's worth of epochs has, by that level's definition, stopped improving.
+ */
+export const CONVERGENCE_PATIENCE_EPOCHS: Readonly<Record<ConvergenceLevel, number>> = {
+  fast: 60,
+  balanced: 100,
+  thorough: 200
+}
+
 export interface TrainingStoppingPolicy {
   mode: 'fixed' | 'convergence'
   level: ConvergenceLevel

@@ -896,7 +896,7 @@ function PresetCard({
               <div className="runtime-detail-column preset-detail-column preset-packed-column">
                 <div className="preset-packed-compact-header">
                   <span className="runtime-detail-label">Packed Tiers</span>
-                  <span className="preset-packed-count">{packedSubmodels.length} tiers</span>
+                  <span className="preset-packed-count">{packedSubmodels.length} {packedSubmodels.length === 1 ? 'tier' : 'tiers'}</span>
                 </div>
                 {packedSubmodels.length > 0 ? (
                   <div className="preset-packed-compact-list">
