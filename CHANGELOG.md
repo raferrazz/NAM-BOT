@@ -7,23 +7,68 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.8.1] - 2026-12-23
+## [0.8.2] - 2026-12-26
 
-A refinement release for the nam-cpu-trainer fork: live training speed and time estimates, a trainer update hint, and fork-identity cleanup in licenses and exported reports.
+An integration release: everything from upstream NAM-BOT 0.8.0 that this fork did not already carry, full nam-cpu-trainer v0.6.0 support, and hardening fixes from the 1.0 audit.
 
 ### Added
 
-- **Training speed and time estimates.** Running jobs now show a rolling seconds-per-epoch speed and an estimated time to finish, on the job card's progress line and in its collapsed summary. The native engine reads the per-epoch time the trainer itself prints; the Conda engine derives it from PyTorch Lightning's iteration rate. Auto-convergence runs label the estimate as time to the safety cap, since convergence may stop the run sooner.
-- **Installed trainer version and update hint.** Settings → Backend shows the installed nam-cpu-trainer version next to the latest GitHub release, and points out when a newer release is available next to Download & Install.
-- Exported training report images now stamp the fork URL together with the NAM-BOT version that produced them (`github.com/rafoooooooo/nam-bot · NAM-BOT 0.8.1`), so every image is traceable to the build and repository it came from.
+- **Captures at any sample rate on the native engine.** nam-cpu-trainer v0.6.0 reads the sample rate from the capture files and trains at it, instead of requiring 48 kHz. NAM-BOT now follows the installed trainer: capture validation and automatic latency alignment accept any rate on v0.6.0+ (input and output must share one rate), while older trainers keep the 48 kHz rule with a suggestion to update.
+- **Renderer error boundaries.** An exception anywhere in the interface used to white-screen the whole app, including the live progress of a running training job. The app window now shows a recovery card with a reload action (training keeps running), the training report window gets the same guard, and a corrupt report payload renders a readable error instead of a blank export.
 
 ### Changed
 
-- **License and credits no longer name the fork owner.** LICENSE.md keeps Dave Otero's original MIT copyright and describes the fork changes under the same license with a pointer to the fork repository, without adding a personal copyright line. The About screen's license notice matches. Older report images and files created by earlier builds keep whatever footer they were exported with; only new exports use the new stamp.
+- **Exported .nam files keep the trainer's exact number formatting.** nam-cpu-trainer v0.6.0 writes floats with a decimal point on purpose ("48000.0", "1.0"), because some NAM players' JSON parsers reject float fields written as integers. NAM-BOT now splices its metadata into the trainer's file byte-exactly instead of re-serializing the whole model — on final models and mid-run snapshot exports, and for the Conda engine's official-trainer files as well.
+- **Parallel Colab training is not offered** (upstream NAM-BOT 0.8.0 change): Google declined every live request for a second GPU, so the "Maximum simultaneous Colab jobs" setting is hidden and a saved limit of two is dropped; the underlying support stays in the code and stays covered by tests. The GPU list now shows what the account can request rather than implying availability.
+- The trainer version probe at job launch is asynchronous (cached per binary), so the first native job no longer briefly blocks the app; Settings and preset short text fields share one control width, and the Colab settings intro moved beside the account row (upstream 0.8.0 polish).
+- `--tune` on nam-cpu-trainer v0.6.0 measures the 3- and 8-channel sizes (the trainer's new default, faster than the old 3/8/16 sweep); NAM-BOT's summary follows whatever the trainer reports.
+- Dependencies refreshed to the security-patched versions of upstream 0.8.0's lockfile (Electron 42.11.18 among them).
+
+### Fixed
+
+- **Back-to-back native jobs no longer freeze the app.** Creating a run's output folder resolved same-second name collisions with a busy-wait of up to 3.3 seconds on the main thread — every window stalled and even the force-stop watchdog could not fire. The wait is now an awaited timer.
+
+**Install:** download the Windows `NAM-BOT-Setup-…-Win64.exe` (or the portable ZIP) or the macOS DMG for your Mac, and install over your existing copy — settings, jobs, presets, and downloaded trainers are kept. In Settings → Backend, **Download & Install** now fetches nam-cpu-trainer 0.6.0, which unlocks captures at any sample rate.
+
+**Credits:** NAM-BOT by Dave Otero (MIT) · nam-cpu-trainer by Mike Oliphant (GPL-3.0, downloaded on demand, never bundled) · Neural Amp Modeler by Steven Atkinson.
+
+## [0.8.1] - 2026-12-23
+
+The fork's first public release. 0.8.0 was never published on its own, so v0.8.1 ships everything new since NAM-BOT 0.7.1 together: the 0.8.0 native training engine plus the 0.8.1 refinement pass — live training speed and time estimates, a trainer update hint, and fork-identity cleanup.
+
+### Added
+
+- **nam-cpu-trainer training engine.** Set **Training Engine** in Settings → Backend to train with the native nam-cpu-trainer executable — CPU SIMD or a Vulkan GPU — with no Conda, Python, or PyTorch installed. Jobs keep the whole NAM-BOT workflow: queue, presets, auto latency alignment, live ESR charts, convergence early stopping, mid-run model export, `.nam` metadata, and reports. See [docs/nam-cpu-trainer-backend.md](docs/nam-cpu-trainer-backend.md).
+- **Download & Install** button in Settings → Backend: fetches the latest official nam-cpu-trainer release for your system from GitHub, unpacks it into NAM-BOT's own cache folder, verifies it, and points the executable path at it — with live download progress, no browser needed. Older downloaded versions are cleaned up automatically, and binaries older than 0.4.0 are rejected by validation with an upgrade suggestion.
+- **Tune for this computer** button in Settings → Backend (nam-cpu-trainer engine): runs `nam-cpu-trainer --tune` (about 20 seconds, requires v0.5.0+) with live output and summarizes which device is fastest for each model size; the Auto compute mode uses the saved results automatically. Training runs also surface the trainer's "--tune hasn't been run" warning as a message with a pointer to the button.
+- **Training speed and time estimates.** Running jobs now show a rolling seconds-per-epoch speed and an estimated time to finish, on the job card's progress line and in its collapsed summary. The native engine reads the per-epoch time the trainer itself prints; the Conda engine derives it from PyTorch Lightning's iteration rate. Auto-convergence runs label the estimate as time to the safety cap, since convergence may stop the run sooner.
+- **Installed trainer version and update hint.** Settings → Backend shows the installed nam-cpu-trainer version next to the latest GitHub release and points out when a newer release is available next to **Download & Install**.
+- **A2 Lite** built-in preset: trains only the small 3-channel A2 tier instead of the Full+Lite pair, so captures finish much faster — ideal for quick checks, pedals, and preamps.
+- **Training reports stamped with their origin.** Exported training report images end with the fork URL and the NAM-BOT version that produced them (`github.com/rafoooooooo/nam-bot · NAM-BOT 0.8.1`), so every shared image is traceable to the build and repository behind it.
+- **Native-engine setup guide and docs.** The in-app Setup Guide opens with a "Native engine (easiest)" section, and the README and the setup, diagnostics, settings, and backend guides cover both engines side by side, including a per-engine diagnostics table and CPU-thread performance guidance (the engine pins one thread per physical core; hyper-threading rarely helps this workload).
+- Choose **Training location** in Settings or the status bar. **Both** can train two jobs at once, one on this computer and one on Google Colab.
+
+### Changed
+
+- NAM-BOT no longer runs its environment checks at launch, which started about ten Conda and Python processes each time; the Dashboard and status bar show the last saved results with the date they were checked, and opening Diagnostics runs fresh checks. A2 jobs also read the installed NAM version themselves when they start.
+- Project links (app updates, About, issue tracker, reports, guides) now point to this fork. About credits Dave Otero as the original author and lists nam-cpu-trainer's GPL-3.0 license, which the app honors by downloading it on demand and never bundling it.
+- **License and credits no longer name the fork owner.** LICENSE.md keeps Dave Otero's original MIT copyright and describes the fork changes under the same license with a pointer to the fork repository, without adding a personal copyright line. The About screen's license notice matches. Report images and files created by earlier builds keep whatever footer they were exported with; only new exports use the new stamp.
+- Drafts and batches use the queue's current location, including copies of older Colab jobs, and NAM-BOT asks before making waiting local jobs eligible to upload audio to Google and use paid compute units. Google sign-in has a new confirmation page, automatic GPU selection tries a standard L4 first then a T4, and the status bar shows where each active job is training.
+
+### Fixed
+
+- **Auto-convergence runs on the nam-cpu-trainer engine no longer train to the epoch cap after a model size settles.** Two bugs stacked up: a per-size `--patience` stop set the run-level stopping flag, which froze convergence monitoring for every remaining model size (the "0.00% recent improvement but it never stopped" report), and `--patience` was never actually passed because the trainer's version was not probed at launch. Now the version is probed (cached) so v0.5.0+ trainers get `--patience` for the selected level (Fast 60 / Balanced 100 / Thorough 200 epochs without a new best ESR), a patience stop only ends that model size while monitoring continues, and a patience stop on the final size ends the whole run as an auto-convergence stop. The run banner also states that the epoch count is a safety cap and which patience applies.
+- Native-engine jobs no longer fail with "Commandline parse error: Unknown argument: --delay" on nam-cpu-trainer v0.4.0: the trainer is invoked without `--delay` (NAM-BOT pre-aligns the audio itself, and no release needs the flag).
+- The nam-cpu-trainer runner now coalesces its live status files (`training-controls/convergence.json`, `packed_best.json`) to twice a second instead of writing both on every epoch line. Each atomic write costs two fsyncs, so a fast trainer could outpace the runner on slow, loaded disks and delay or miss a convergence stop. Model changes, convergence qualification, patience stops, manual finishes, and run completion still flush immediately, and the UI polls these files on a slower cadence anyway, so nothing visible changes.
+- NAM-BOT tracks late GPU allocations after cancellation and keeps checking until it can confirm cleanup. Simultaneous local and Colab runs keep their results separate even when they share a name and output folder.
+
+**Install:** download the Windows `NAM-BOT-Setup-…-Win64.exe` (or the portable ZIP) or the macOS DMG for your Mac, and install over your existing copy — settings, jobs, presets, and downloaded trainers are kept. Then open **Settings → Backend**, set the Training Engine to **nam-cpu-trainer**, and press **Download & Install**. The Conda engine remains fully available.
+
+**Credits:** NAM-BOT by Dave Otero (MIT) · nam-cpu-trainer by Mike Oliphant (GPL-3.0, downloaded on demand, never bundled) · Neural Amp Modeler by Steven Atkinson.
 
 ## [0.8.0] - 2026-12-23
 
-This is the first release of the nam-cpu-trainer fork: NAM-BOT with a native training engine.
+NAM-BOT with a native training engine. This version was never published on its own — the [0.8.1] release above combines it with the refinement pass into the fork's first public release.
 
 ### Added
 

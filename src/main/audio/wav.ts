@@ -256,22 +256,40 @@ export interface CapturePairValidation {
   errors: string[]
 }
 
+export interface CapturePairValidationOptions {
+  /**
+   * 'nam-only': the classic NAM model rate of 48 kHz (nam-cpu-trainer before
+   * v0.6.0 trains at 48 kHz only). 'any': the capture's own rate, which
+   * nam-cpu-trainer v0.6.0+ trains at — input and output must then match
+   * each other.
+   */
+  sampleRatePolicy?: 'nam-only' | 'any'
+}
+
 /**
- * Validate a capture pair for nam-cpu-trainer: both WAVs must parse, be mono,
- * and be 48 kHz (the NAM model rate the trainer assumes).
+ * Validate a capture pair for nam-cpu-trainer: both WAVs must parse and be
+ * mono, and their sample rates must be legal for the trainer version.
  */
-export function validateCapturePair(input: WavData, output: WavData): CapturePairValidation {
+export function validateCapturePair(
+  input: WavData,
+  output: WavData,
+  options: CapturePairValidationOptions = {}
+): CapturePairValidation {
   const errors: string[] = []
+  const anyRate = options.sampleRatePolicy === 'any'
   for (const [label, wav] of [['input', input], ['output', output]] as const) {
     if (wav.channels !== 1) {
       errors.push(`The ${label} WAV file has ${wav.channels} channels; the trainer needs mono audio.`)
     }
-    if (wav.sampleRate !== NAM_SAMPLE_RATE) {
-      errors.push(`The ${label} WAV file is ${wav.sampleRate} Hz; the trainer needs ${NAM_SAMPLE_RATE} Hz.`)
+    if (!anyRate && wav.sampleRate !== NAM_SAMPLE_RATE) {
+      errors.push(`The ${label} WAV file is ${wav.sampleRate} Hz; this nam-cpu-trainer needs ${NAM_SAMPLE_RATE} Hz. Update the trainer to v0.6.0 or newer to train at the capture's own rate.`)
     }
     if (wav.frames <= 0) {
       errors.push(`The ${label} WAV file has no audio samples.`)
     }
+  }
+  if (anyRate && input.sampleRate !== output.sampleRate) {
+    errors.push(`The input WAV file is ${input.sampleRate} Hz but the output WAV file is ${output.sampleRate} Hz; both must share one sample rate.`)
   }
   return { ok: errors.length === 0, errors }
 }

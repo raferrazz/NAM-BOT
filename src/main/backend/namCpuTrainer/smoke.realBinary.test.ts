@@ -87,7 +87,7 @@ describe.skipIf(!enabled)('nam-cpu-trainer real binary smoke test', () => {
           namCpuTrainerPath: binaryPath!,
           namCpuTrainerComputeDevice: 'cpu' as const
         }
-        const preparation = prepareNamCpuTrainerJob(job, preset, settings, workspaceDir, latency.recommendedLatency ?? 0)
+        const preparation = await prepareNamCpuTrainerJob(job, preset, settings, workspaceDir, latency.recommendedLatency ?? 0)
         expect(existsSync(preparation.alignedInputPath)).toBe(true)
         expect(existsSync(preparation.alignedOutputPath)).toBe(true)
         expect(preparation.plan.channels).toEqual([3, 8])

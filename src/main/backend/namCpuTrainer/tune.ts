@@ -180,8 +180,9 @@ export function runNamCpuTrainerTune(
 
     const channels = options.channels && options.channels.length > 0 ? options.channels : DEFAULT_TUNE_CHANNELS
     // Match the command the trainer itself suggests in its startup warning:
-    // plain "--tune" (its default sizes are 3, 8 and 16), with "-c" only when
-    // a different size set is requested and "-t" when a thread count is set.
+    // plain "--tune" (v0.6.0 tunes sizes 3 and 8; older releases also tuned
+    // 16), with "-c" only when a different size set is requested and "-t"
+    // when a thread count is set.
     const argv = ['--tune']
     const usualSizes = channels.length === DEFAULT_TUNE_CHANNELS.length
       && channels.every((size, index) => size === DEFAULT_TUNE_CHANNELS[index])

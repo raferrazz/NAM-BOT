@@ -122,6 +122,28 @@ describe('validateCapturePair', () => {
     expect(rateResult.ok).toBe(false)
     expect(rateResult.errors[0]).toContain('output WAV file is 44100 Hz')
   })
+
+  it('still rejects non-48 kHz pairs by default, with an update suggestion', () => {
+    const at96k: WavData = { ...base, sampleRate: 96_000 }
+    const result = validateCapturePair(at96k, at96k)
+    expect(result.ok).toBe(false)
+    expect(result.errors.join(' ')).toContain('96000 Hz')
+    expect(result.errors.join(' ')).toContain('v0.6.0 or newer')
+  })
+
+  it('accepts any shared sample rate under the any-rate policy (trainer v0.6.0+)', () => {
+    const at96k: WavData = { ...base, sampleRate: 96_000 }
+    const at44k1: WavData = { ...base, sampleRate: 44_100 }
+    expect(validateCapturePair(at96k, at96k, { sampleRatePolicy: 'any' })).toEqual({ ok: true, errors: [] })
+    expect(validateCapturePair(at44k1, at44k1, { sampleRatePolicy: 'any' })).toEqual({ ok: true, errors: [] })
+  })
+
+  it('rejects mismatched rates under the any-rate policy', () => {
+    const at96k: WavData = { ...base, sampleRate: 96_000 }
+    const result = validateCapturePair(at96k, base, { sampleRatePolicy: 'any' })
+    expect(result.ok).toBe(false)
+    expect(result.errors[0]).toContain('both must share one sample rate')
+  })
 })
 
 describe('planAlignment + sliceAlignedSamples', () => {

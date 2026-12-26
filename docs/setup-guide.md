@@ -14,7 +14,7 @@ NAM-BOT can train with either of two engines, and you can switch between them at
 
 Both engines keep the whole NAM-BOT workflow: the job queue, presets, auto latency alignment, live ESR charts, convergence early stopping, mid-run model export, `.nam` metadata, and reports. See [nam-cpu-trainer backend](nam-cpu-trainer-backend.md) for how jobs map onto the native engine.
 
-Development builds can also [train on a Google GPU](#train-on-google-colab-instead-in-development) without a local Python environment. That feature is not in a released version yet.
+No suitable GPU, or no wish to set up Python? You can also [train on a Google Colab GPU](#train-on-google-colab-instead) without a local Python environment.
 
 ## Train with the native engine (no Conda or Python)
 
@@ -28,11 +28,11 @@ The native engine is the fastest path to a first model:
 6. Open **Diagnostics** and press **Re-check All**. With the native engine the Conda and Python checks are informational and never block queueing.
 7. Create a job as described in [Train your first model](#train-your-first-model). **A2 Standard** is the usual starting point; **A2 Lite** trains only the small 3-channel tier and finishes much faster.
 
-nam-cpu-trainer 0.4.0 or newer is required (0.5.0+ recommended). Prebuilt releases cover Windows x64, Linux x64, and Apple Silicon Macs; Intel Macs need a build from source. nam-cpu-trainer is GPL-3.0 software by Mike Oliphant — NAM-BOT only downloads it to your machine and never bundles or redistributes it.
+nam-cpu-trainer 0.4.0 or newer is required (0.6.0+ recommended: per-size early stopping, tuning, and captures at any sample rate). Prebuilt releases cover Windows x64, Linux x64, and Apple Silicon Macs; Intel Macs need a build from source. nam-cpu-trainer is GPL-3.0 software by Mike Oliphant — NAM-BOT only downloads it to your machine and never bundles or redistributes it.
 
-## Train on Google Colab instead (in development)
+## Train on Google Colab instead
 
-*Not in a released version yet.* This path skips Conda, PyTorch, and local Diagnostics.
+This path skips Conda, PyTorch, and local Diagnostics. Sign-in needs a Google OAuth client in the build (see the [Colab guide](colab-training.md) for this fork's note).
 
 1. Install the desktop app (below).
 2. Open **Settings > Google Colab**, choose **Sign in with Google**, approve in your browser, and return to NAM-BOT.

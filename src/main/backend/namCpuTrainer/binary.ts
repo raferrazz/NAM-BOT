@@ -41,12 +41,23 @@ export const MINIMUM_NAM_CPU_TRAINER_VERSION = '0.4.0'
 /** First nam-cpu-trainer release with --patience (per-model early stopping). */
 export const PATIENCE_MIN_TRAINER_VERSION = '0.5.0'
 
+/** First nam-cpu-trainer release that trains at the capture's own sample rate. */
+export const ANY_SAMPLE_RATE_MIN_TRAINER_VERSION = '0.6.0'
+
 /** True when the trainer's version accepts --patience (v0.5.0 and newer). */
 export function supportsPatienceFlag(version: string | null | undefined): boolean {
   if (version == null) {
     return false
   }
   return compareVersionStrings(version, PATIENCE_MIN_TRAINER_VERSION) >= 0
+}
+
+/** True when the trainer trains at the capture's own sample rate (v0.6.0 and newer). */
+export function supportsAnySampleRate(version: string | null | undefined): boolean {
+  if (version == null) {
+    return false
+  }
+  return compareVersionStrings(version, ANY_SAMPLE_RATE_MIN_TRAINER_VERSION) >= 0
 }
 
 /** True when a trainer version supports every flag the CLI mapper passes. */

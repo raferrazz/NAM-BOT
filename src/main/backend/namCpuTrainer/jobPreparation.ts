@@ -23,7 +23,7 @@ import {
   buildNamCpuTrainerPlan,
   NamCpuTrainerPlan
 } from './cliMapper'
-import { probeNamCpuTrainerVersionSync, resolveNamCpuTrainerBinaryPath } from './binary'
+import { probeNamCpuTrainerVersionSync, resolveNamCpuTrainerBinaryPath, supportsAnySampleRate } from './binary'
 import { normalizeStoppingPolicyForTraining } from '../../../shared/convergence'
 
 export const ALIGNED_INPUT_FILENAME = 'aligned_input.wav'
@@ -61,19 +61,21 @@ function formatTimestampDirectory(date: Date): string {
 /**
  * Create the run's output folder, named like the Python trainer's timestamped
  * directories so NAM-BOT's run-directory resolver finds it.
+ *
+ * Collisions between back-to-back runs resolve by waiting for the clock to
+ * advance (the resolver matches strict second-resolution timestamp names),
+ * with an awaited timer so the main thread never blocks.
  */
-export function createTrainerRunDirectory(outputRootDir: string): string {
+export async function createTrainerRunDirectory(outputRootDir: string): Promise<string> {
   if (!existsSync(outputRootDir)) {
     mkdirSync(outputRootDir, { recursive: true })
   }
+  const sleepUntilNextSecond = (): Promise<void> => new Promise((resolve) => {
+    setTimeout(resolve, 1100)
+  })
   let name = formatTimestampDirectory(new Date())
   for (let attempt = 0; existsSync(join(outputRootDir, name)) && attempt < 3; attempt += 1) {
-    // The resolver matches strict second-resolution timestamp names, so wait
-    // for the clock to advance rather than suffixing the directory name.
-    const until = Date.now() + 1100
-    while (Date.now() < until) {
-      /* busy-wait one second; collisions only happen between back-to-back runs */
-    }
+    await sleepUntilNextSecond()
     name = formatTimestampDirectory(new Date())
   }
   if (existsSync(join(outputRootDir, name))) {
@@ -103,23 +105,35 @@ function readWavOrThrow(path: string, label: string): WavData {
  * here: the aligned files are written already lined up, and the trainer is
  * invoked without any delay flag (it has none before v0.5.0, and v0.5.0+'s
  * default leaves pre-aligned files as they are).
+ *
+ * The trainer version decides which captures are legal: v0.6.0 and newer
+ * train at the capture's own sample rate, older ones need 48 kHz. Pass the
+ * probed version through `options` when the caller already has it (the
+ * queue manager probes once per run, off the main thread's hot path).
  */
-export function prepareNamCpuTrainerJob(
+export async function prepareNamCpuTrainerJob(
   job: JobSpec,
   preset: TrainingPresetFile,
   settings: AppSettings,
   workspaceDir: string,
-  resolvedDelaySamples: number
-): NamCpuTrainerJobPreparation {
+  resolvedDelaySamples: number,
+  options: { trainerVersion?: string | null } = {}
+): Promise<NamCpuTrainerJobPreparation> {
   const warnings: string[] = []
   if (!existsSync(workspaceDir)) {
     mkdirSync(workspaceDir, { recursive: true })
   }
 
+  const trainerVersion = options.trainerVersion !== undefined
+    ? options.trainerVersion
+    : probeNamCpuTrainerVersionSync(resolveNamCpuTrainerBinaryPath(settings))
+
   const input = readWavOrThrow(job.inputAudioPath, 'input')
   const output = readWavOrThrow(job.outputAudioPath, 'output')
 
-  const validation = validateCapturePair(input, output)
+  const validation = validateCapturePair(input, output, {
+    sampleRatePolicy: supportsAnySampleRate(trainerVersion) ? 'any' : 'nam-only'
+  })
   if (!validation.ok) {
     throw new Error(validation.errors.join(' '))
   }
@@ -140,14 +154,13 @@ export function prepareNamCpuTrainerJob(
   const stopFilePath = join(workspaceDir, NAM_CPU_TRAINER_STOP_FILENAME)
   rmSync(stopFilePath, { force: true })
 
-  const runDirectory = createTrainerRunDirectory(job.outputRootDir)
+  const runDirectory = await createTrainerRunDirectory(job.outputRootDir)
 
-  // Probe the trainer's version (cached) so version-gated flags like
-  // --patience are passed when the installed trainer supports them. Without
-  // --patience, packed sizes that settled keep training to their epoch cap,
-  // which is what made auto-convergence runs appear to never stop.
-  const trainerVersion = probeNamCpuTrainerVersionSync(resolveNamCpuTrainerBinaryPath(settings))
-
+  // The version was probed above so the capture's sample rate could be
+  // checked against it; the plan reuses it for version-gated flags like
+  // --patience. Without --patience, packed sizes that settled keep training
+  // to their epoch cap, which is what made auto-convergence runs appear to
+  // never stop.
   const plan = buildNamCpuTrainerPlan(job, preset, settings, {
     inputWavPath: alignedInputPath,
     outputWavPath: alignedOutputPath,

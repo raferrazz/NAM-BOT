@@ -6,6 +6,7 @@ import {
   discoverNamCpuTrainerBinarySync,
   parseTrainerVersion,
   resolveNamCpuTrainerBinaryPath,
+  supportsAnySampleRate,
   validateNamCpuTrainerBackend,
   verifyNamCpuTrainerBinary
 } from './binary'
@@ -56,6 +57,18 @@ describe('parseTrainerVersion', () => {
     expect(parseTrainerVersion('\nnam-cpu-trainer v0.9.0-rc1\n')).toBe('0.9.0-rc1')
     expect(parseTrainerVersion('0.5.0')).toBe('0.5.0')
     expect(parseTrainerVersion('something else')).toBeNull()
+  })
+})
+
+describe('supportsAnySampleRate', () => {
+  it('is true for v0.6.0 and newer, false below it or unknown', () => {
+    expect(supportsAnySampleRate('0.6.0')).toBe(true)
+    expect(supportsAnySampleRate('0.7.1')).toBe(true)
+    expect(supportsAnySampleRate('1.0.0')).toBe(true)
+    expect(supportsAnySampleRate('0.5.0')).toBe(false)
+    expect(supportsAnySampleRate('0.4.2')).toBe(false)
+    expect(supportsAnySampleRate(null)).toBe(false)
+    expect(supportsAnySampleRate(undefined)).toBe(false)
   })
 })
 

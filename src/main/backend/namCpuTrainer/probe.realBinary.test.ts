@@ -25,7 +25,7 @@ afterEach(() => {
 })
 
 describe.skipIf(!enabled)('nam-cpu-trainer real binary version probe', () => {
-  it('probes the trainer version and passes --patience for convergence runs', { timeout: 60_000 }, () => {
+  it('probes the trainer version and passes --patience for convergence runs', { timeout: 60_000 }, async () => {
     // Reuse the real bundled input file's bytes as a stand-in capture pair.
     const inputPath = join(process.cwd(), 'resources', 'v3_0_0.wav')
     const inputCopy = join(tempRoot, 'input.wav')
@@ -45,7 +45,7 @@ describe.skipIf(!enabled)('nam-cpu-trainer real binary version probe', () => {
       stopping: { mode: 'convergence' as const, level: 'balanced' as const, maxEpochs: 2000 }
     }
     const settings = { ...defaultSettings, trainingBackend: 'nam-cpu-trainer' as const, namCpuTrainerPath: binaryPath ?? null }
-    const preparation = prepareNamCpuTrainerJob(job, preset, settings, tempRoot, 0)
+    const preparation = await prepareNamCpuTrainerJob(job, preset, settings, tempRoot, 0)
 
     // v0.5.0 answers --version with a bare "0.5.0" line; the probe must parse
     // it and unlock the patience flag for the Balanced level (100 epochs).

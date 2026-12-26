@@ -2066,16 +2066,6 @@ input[type="number"] {
 .colab-actions, .colab-account { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .colab-account > span { min-width: 0; overflow-wrap: anywhere; }
 .colab-account .colab-rate { flex: 0 1 auto; max-width: calc(100% - var(--control-height-compact) - var(--space-2)); }
-.colab-intro {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-5);
-  padding: var(--space-4);
-  background: var(--bg-void);
-  border-left: 2px solid var(--neon-cyan);
-}
-.colab-intro p { flex: 1 1 38ch; max-width: 72ch; margin: 0; }
 .colab-info {
   display: grid;
   place-items: center;
@@ -2106,3 +2096,22 @@ input[type="number"] {
 .colab-setup { display: inline-block; }
 .colab-link:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .jobs-drop-target > .colab-session-panel { margin-bottom: var(--space-3); }
+
+/* Error boundary: the whole app (or the report window) renders this when a
+   renderer exception escapes. Typography uses the shared tokens only. */
+.error-boundary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: 68ch;
+  margin: var(--space-6) auto;
+  padding: var(--space-5);
+  background: var(--bg-void);
+  border-left: 2px solid var(--neon-magenta);
+}
+.error-boundary-title { margin: 0; font-size: var(--text-title); letter-spacing: 0.04em; }
+.error-boundary-label { margin: 0; font-size: var(--text-secondary); color: var(--text-steel); }
+.error-boundary-message { margin: 0; font-size: var(--text-body); overflow-wrap: anywhere; }
+.error-boundary-actions { display: flex; gap: var(--space-2); }
+.error-boundary-hint { margin: 0; font-size: var(--text-secondary); color: var(--text-steel); }

@@ -1,8 +1,30 @@
 # What's new in NAM-BOT
 
+## 0.8.2
+
+An integration release: the fork catches up with the original NAM-BOT's 0.8.0 and with nam-cpu-trainer v0.6.0, plus hardening fixes from the 1.0 audit.
+
+### Captures at any sample rate
+
+nam-cpu-trainer v0.6.0 trains at whatever sample rate the capture files carry — 44.1 kHz, 96 kHz, anything. NAM-BOT follows the installed trainer: on v0.6.0 and newer, capture validation and automatic latency alignment accept any rate as long as the input and output files share one; older trainers keep the classic 48 kHz rule, with the error message pointing at the update button.
+
+### Exports keep the trainer's exact formatting
+
+v0.6.0 writes `.nam` floats with a decimal point (`48000.0`) on purpose — some players' JSON parsers reject integer-written floats. NAM-BOT now splices its metadata into the trainer's file byte-exactly instead of re-serializing the model, so every export keeps the formatting the trainer guaranteed (both engines, final models and mid-run snapshots).
+
+### Calmer under pressure
+
+- A crash anywhere in the interface no longer white-screens the app: a recovery card offers a reload while training keeps running, and the report window gets the same guard.
+- Back-to-back native jobs no longer briefly freeze every window while their output folder name is resolved, and the trainer version probe at launch is asynchronous.
+- The second experimental Colab GPU is retired from the UI (Google declined every live request for one — an upstream 0.8.0 change); everything else about Colab keeps working.
+
+### From upstream 0.8.0
+
+Colab training shipped upstream, and this fork now carries their final polish for it: the GPU list shows what your account can request, the Colab intro sits beside the account row, Settings and preset short fields share one control width, and the dependency set picks up their security updates (Electron 42.11.18 among them). Note for this fork: Colab sign-in needs a Google OAuth client — release builds embed one when built with the `MAIN_VITE_COLAB_OAUTH_*` secrets, and local builds can point `NAM_BOT_COLAB_OAUTH_CLIENT_FILE` at a client JSON.
+
 ## 0.8.1
 
-A refinement pass on the 0.8.0 native engine release: live speed and time estimates while training, a trainer update hint in Settings, and fork-identity cleanup in the license and exported reports.
+The fork's first public release: the 0.8.0 native training engine plus this refinement pass — live speed and time estimates while training, a trainer update hint in Settings, and fork-identity cleanup in the license and exported reports.
 
 ### Speed and time estimates while training
 
@@ -26,7 +48,7 @@ The fork no longer adds a personal copyright line. LICENSE.md keeps Dave Otero's
 
 ## 0.8.0
 
-This is the first release of the nam-cpu-trainer fork: NAM-BOT with a **native training engine** alongside the original Conda/PyTorch one. See the [changelog](CHANGELOG.md) for individual fixes and the [README](README.md) to get started.
+NAM-BOT gains a **native training engine** alongside the original Conda/PyTorch one — published together with the 0.8.1 refinement pass in the fork's first release. See the [changelog](CHANGELOG.md) for individual fixes and the [README](README.md) to get started.
 
 ### A training engine with no Conda, Python, or PyTorch
 

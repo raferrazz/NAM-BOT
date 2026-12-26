@@ -79,7 +79,7 @@ The implementation references make this a maintenance checklist, not a claim tha
 | Version, credits, stable update checks, downloads, and platform menu placement | [About](about.md) | [About](../src/renderer/features/about/About.tsx), [Application menu](../src/main/shell/appMenu.ts) |
 | Source setup, validation, CI, Windows/Mac packaging, and release channels | [Contributing](../CONTRIBUTING.md), [macOS](macos-support.md), [Release workflow](release-workflow.md) | [Scripts](../package.json), [Workflows](../.github/workflows) |
 
-## Google Colab training (in development, not part of 0.7.0)
+## Google Colab training (in the app since the fork's 0.8.0 lineage)
 
 | Feature | Documentation | Implementation |
 | --- | --- | --- |

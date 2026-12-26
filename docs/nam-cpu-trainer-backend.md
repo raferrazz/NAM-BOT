@@ -65,7 +65,7 @@ as installing it yourself from the releases page.
 
 ## Tuning for your computer (Tune for this computer)
 
-nam-cpu-trainer 0.5.0+ can measure which device trains each model size fastest
+nam-cpu-trainer 0.5.0+ can measure which device trains each model size fastest (v0.6.0's default sweep covers the 3- and 8-channel sizes)
 on your exact hardware: about 20 seconds of CPU and GPU timings whose results
 are saved to `tuning.json` in the trainer's settings folder. With the Compute
 Device set to **Auto**, later training runs read those results and pick the
@@ -96,7 +96,7 @@ Speedups to the training math itself (wider SIMD dispatch, different batch layou
 NAM-BOT's queue manager still owns the run; the native engine is a drop-in
 trainer process:
 
-- **Audio**: the capture pair is validated (mono, 48 kHz) and sample-aligned
+- **Audio**: the capture pair is validated (mono; 48 kHz on trainers before v0.6.0, the capture's own rate on v0.6.0+) and sample-aligned
   in NAM-BOT itself before training — no Python involved. The aligned files
   (`aligned_input.wav` / `aligned_output.wav`) are written to the job's
   workspace and passed to the trainer as they are: no `--delay` flag is

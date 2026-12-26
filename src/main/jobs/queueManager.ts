@@ -34,7 +34,9 @@ import { buildJobConfigs } from '../config/configBuilder'
 import { getTrainingPresetById } from '../persistence/presetStore'
 import { analyzeWavLatency } from '../audio/latencyAnalysis'
 import {
-  resolveNamCpuTrainerBinaryPath
+  getNamCpuTrainerVersion,
+  resolveNamCpuTrainerBinaryPath,
+  supportsAnySampleRate
 } from '../backend/namCpuTrainer/binary'
 import { prepareNamCpuTrainerJob, type NamCpuTrainerJobPreparation } from '../backend/namCpuTrainer/jobPreparation'
 import {
@@ -71,6 +73,7 @@ import {
   type ConfirmedNamTrainingMetadata,
   type NamExportDateMetadata
 } from './namModelMetadata'
+import { readNamModelMetadata, writeNamModelWithMetadata } from './namModelFile'
 import { selectOutputRunDirectory } from './runDirectoryResolver'
 import { TRAINING_METRICS_FILENAME } from '../backend/training-metrics-script'
 import { EsrHistoryReader, normalizeEsrHistory } from './esr-history'
@@ -1354,18 +1357,17 @@ export class QueueManager extends EventEmitter {
     }
 
     try {
-      const parsed = JSON.parse(readFileSync(modelPath, 'utf-8')) as Record<string, unknown>
-      const currentMetadata = typeof parsed.metadata === 'object' && parsed.metadata !== null
-        ? parsed.metadata as Record<string, unknown>
-        : {}
-
-      parsed.metadata = buildUpdatedNamModelMetadata({
+      const currentMetadata = readNamModelMetadata(modelPath) ?? {}
+      const nextMetadata = buildUpdatedNamModelMetadata({
         currentMetadata,
         metadataPatch,
         confirmedTrainingMetadata,
         exportDate
       })
-      atomicWriteFileSync(modelPath, JSON.stringify(parsed), { backup: false })
+      // Splice the metadata member into the trainer's file instead of
+      // re-serializing it: .nam float formatting ("48000.0") is deliberate
+      // and JSON.stringify would collapse it to integers.
+      writeNamModelWithMetadata(modelPath, modelPath, nextMetadata)
     } catch (error) {
       this.appendCompletionWarning(runtime, `Training completed, but writing NAM metadata failed: ${String(error)}`)
     }
@@ -3238,6 +3240,15 @@ export class QueueManager extends EventEmitter {
       let jobSpecForConfig = jobSpec
 
       if (jobSpec.trainingOverrides.latencyMode === 'auto' && !latencyLocked) {
+        // Probe the native trainer's version up front (cached, and awaited so
+        // the main thread never blocks on it): nam-cpu-trainer v0.6.0+ trains
+        // at the capture's own sample rate, so both the latency analyzer and
+        // the capture validation below follow the installed version.
+        const nativeTrainerVersion = trainerBackend === 'nam-cpu-trainer'
+          ? await getNamCpuTrainerVersion(resolveNamCpuTrainerBinaryPath(runSettings) ?? '')
+          : null
+        const nativeSampleRatePolicy = supportsAnySampleRate(nativeTrainerVersion) ? 'any' as const : 'nam-only' as const
+
         runtime.latencyAlignment = {
           mode: 'auto',
           status: 'auto_pending',
@@ -3256,7 +3267,8 @@ export class QueueManager extends EventEmitter {
           ? await analyzeWavLatency(
             jobSpec.inputAudioPath,
             jobSpec.outputAudioPath,
-            preparationAbortController.signal
+            preparationAbortController.signal,
+            { sampleRatePolicy: nativeSampleRatePolicy }
           )
           : await analyzeNamLatency(
             runSettings,
@@ -3326,7 +3338,8 @@ export class QueueManager extends EventEmitter {
         const resolvedDelay = getEffectiveJobLatency(jobSpecForConfig, preset)
         this.appendUserMessage(runtime, 'Validating and aligning the capture audio for nam-cpu-trainer...', { persistToTerminalLog: true })
         this.emitJobUpdate(runtime)
-        const preparation = prepareNamCpuTrainerJob(jobSpecForConfig, preset, runSettings, workspaceDir, resolvedDelay)
+        const trainerVersion = await getNamCpuTrainerVersion(resolveNamCpuTrainerBinaryPath(runSettings) ?? '')
+        const preparation = await prepareNamCpuTrainerJob(jobSpecForConfig, preset, runSettings, workspaceDir, resolvedDelay, { trainerVersion })
         for (const warning of preparation.warnings) {
           this.appendUserMessage(runtime, warning, { persistToTerminalLog: true })
         }
@@ -4204,13 +4217,15 @@ export class QueueManager extends EventEmitter {
       if (!isRecord(model) || typeof model.architecture !== 'string' || !Array.isArray(model.weights)) {
         throw new Error('The trainer did not produce a valid NAM model.')
       }
-      model.metadata = buildUpdatedNamModelMetadata({
+      const nextMetadata = buildUpdatedNamModelMetadata({
         currentMetadata: isRecord(model.metadata) ? model.metadata : {},
         metadataPatch: buildNamMetadataPatch(runtime.frozenJob.metadata),
         confirmedTrainingMetadata: { presetName: runtime.frozenPreset?.name.trim() || undefined },
         exportDate: buildNamExportDate(new Date())
       })
-      atomicWriteFileSync(destination, JSON.stringify(model), { backup: false })
+      // Splice the metadata member into the trainer's exported file so its
+      // deliberate float formatting ("48000.0") survives the copy.
+      writeNamModelWithMetadata(result.modelPath, destination, nextMetadata)
       runtime.modelExports = [...(runtime.modelExports ?? []), { path: destination, epoch: result.epoch, exportedAt: new Date().toISOString(), reportEvidence: result.reportEvidence }]
       this.appendUserMessage(runtime, `Best validated model exported during epoch ${result.epoch}: ${destination}`)
       const reportData = buildTrainingReportData(runtime, { appVersion: app.getVersion(), modelPath: destination,

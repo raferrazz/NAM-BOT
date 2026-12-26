@@ -1,6 +1,6 @@
 # NAM-BOT guides
 
-If this is your first time training locally, start with [Set up NAM-BOT](setup-guide.md). The quickest path is the built-in **nam-cpu-trainer** engine — no Conda or Python needed; the guide also covers the Conda/PyTorch engine for LSTM presets and anything else Python-based. The [project README](../README.md) gives a shorter introduction; [What's new](../WHATS_NEW.md) walks through the changes in 0.8.1.
+If this is your first time training locally, start with [Set up NAM-BOT](setup-guide.md). The quickest path is the built-in **nam-cpu-trainer** engine — no Conda or Python needed; the guide also covers the Conda/PyTorch engine for LSTM presets and anything else Python-based. The [project README](../README.md) gives a shorter introduction; [What's new](../WHATS_NEW.md) walks through the changes in 0.8.2.
 
 ## Train and manage models
 
@@ -17,7 +17,7 @@ If this is your first time training locally, start with [Set up NAM-BOT](setup-g
 | Diagnose a failed check, missing GPU, or blocked training launch | [Diagnostics](diagnostics.md) |
 | Check the app version, find credits, or download an update | [About and updates](about.md) |
 | Use application menus, keyboard shortcuts, zoom, and fullscreen | [Menus and keyboard](desktop-shell.md#menu-and-keyboard) |
-| Train on a Google GPU (in development) | [Google Colab](colab-training.md) |
+| Train on a Google GPU | [Google Colab](colab-training.md) |
 
 ## Work on NAM-BOT
 

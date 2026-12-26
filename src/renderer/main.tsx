@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
+import ErrorBoundary from './components/ErrorBoundary'
 // Bundled so the interface keeps its typefaces offline. Every subset is declared, and
 // Chromium loads only the ones the page's text needs.
 import '@fontsource/inter/400.css'
@@ -14,6 +15,8 @@ import './styles/feature-workspace.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary label="NAM-BOT">
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>
 )

@@ -7,12 +7,12 @@ User-facing documentation lives in [docs/nam-cpu-trainer-backend.md](docs/nam-cp
 
 | Path | Purpose |
 | --- | --- |
-| `src/main/audio/wav.ts` | Pure Node WAV parse/write: 8/16/24/32-bit PCM + 32/64-bit IEEE float, canonical RIFF output, capture validation (mono, 48 kHz), sample-accurate alignment planning |
+| `src/main/audio/wav.ts` | Pure Node WAV parse/write: 8/16/24/32-bit PCM + 32/64-bit IEEE float, canonical RIFF output, capture validation (mono; 48 kHz before trainer v0.6.0, any shared rate on v0.6.0+), sample-accurate alignment planning |
 | `src/main/audio/latencyAnalysis.ts` | Pure Node latency analysis replacing the Python `nam.train.core._analyze_latency` probe: input version detection (v1/v2/v3), blip response search, recommended delay = measured − 1 (floored at 0), the same warning set |
 | `src/main/backend/namCpuTrainer/cliMapper.ts` | Preset/job/settings → argv translation (see flag table below) |
 | `src/main/backend/namCpuTrainer/progressParser.ts` | Line parser for the trainer's console output (epoch lines, packed submodel headers, device lines, completion and stop notices), plus a `\r`/`\n` chunk splitter |
 | `src/main/backend/namCpuTrainer/convergenceMonitor.ts` | TypeScript port of the Python ConvergenceMonitor (`src/main/backend/convergence-script.ts`), adapted to the trainer's sequential per-model training; writes the same `convergence.json` shape |
-| `src/main/backend/namCpuTrainer/binary.ts` | Binary discovery (PATH + standard install locations), `--version` / `--gpu-check` verification, minimum-version gate (0.4.0+), launch-time cached version probe (`probeNamCpuTrainerVersionSync`, enables `--patience` on v0.5.0+), backend validation, accelerator and launch diagnostics for the native engine |
+| `src/main/backend/namCpuTrainer/binary.ts` | Binary discovery (PATH + standard install locations), `--version` / `--gpu-check` verification, minimum-version gate (0.4.0+), launch-time cached version probe (async `getNamCpuTrainerVersion` at job launch, enables `--patience` on v0.5.0+ and any-rate captures on v0.6.0+), backend validation, accelerator and launch diagnostics for the native engine |
 | `src/main/backend/namCpuTrainer/tune.ts` | `--tune` runner: spawns `nam-cpu-trainer --tune` (v0.5.0+), streams its output line by line, parses the tuning report (per-size "Fastest:" choices, CPU/GPU/thread info, `tuning.json` save path; CPU-only machines get no "Fastest:" lines, so announced sizes default to CPU) |
 | `src/main/backend/namCpuTrainer/backendSetup.ts` | Automatic "Download & Install": GitHub release lookup, platform asset selection (win-x64v3.zip / linux-x64v3.tgz / mac-arm64.tgz), streamed download with progress, system-`tar` extraction (PowerShell fallback on Windows), binary verification and old-version pruning |
 | `src/main/backend/namCpuTrainer/jobPreparation.ts` | WAV validation + aligned pair generation in the workspace, timestamped run-directory creation, data/model/learning/stopping-policy JSON records |
@@ -63,12 +63,23 @@ Verification-only flags used by Settings/Diagnostics: `--version` and
 **Version compatibility**: the minimum supported trainer is **0.4.0** (first
 release with `--train-section` / `--validation-section`); binary verification
 warns and backend validation fails below it. The base command line is the
-flag intersection of v0.4.0 and v0.5.0 (the current release). v0.5.0-only
+flag intersection of v0.4.0 and v0.5.0. v0.5.0-only
 additions are used when the launch-time version probe confirms the trainer:
 `--patience` for per-model auto-stopping (see below); `--delay` is never
 needed because NAM-BOT pre-aligns the WAV pair and v0.5.0's default leaves
 pre-aligned files as they are. `--tune` is exposed as a Settings action, not
 as part of training runs.
+
+**v0.6.0 compatibility**: the trainer reads the capture's sample rate from
+the WAV files and trains at it, so capture validation and the automatic
+latency analyzer accept any rate (input and output must match) once the
+probe confirms v0.6.0+; older trainers keep the 48 kHz rule. v0.6.0 also
+writes `.nam` floats with a trailing decimal point ("48000.0", "1.0") on
+purpose — some NAM players' JSON parsers reject integer-written floats —
+so NAM-BOT splices its metadata into the trainer's file
+(`src/main/jobs/namModelFile.ts`) instead of re-serializing it. `--tune`'s
+default sweep shrank to the 3- and 8-channel sizes. No CLI flag the fork
+passes changed between v0.5.0 and v0.6.0.
 
 ## Assumptions and deliberate non-mappings
 

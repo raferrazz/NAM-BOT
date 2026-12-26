@@ -11,19 +11,19 @@ import { buildWavBuffer, parseWavBuffer, WavData } from './wav'
 
 const SAMPLE_RATE = 48_000
 
-function buildMonoWav(samples: Float32Array, bitsPerSample: 16 | 24 | 32 = 16, audioFormat: 'pcm' | 'float' = 'pcm'): Buffer {
+function buildMonoWav(samples: Float32Array, bitsPerSample: 16 | 24 | 32 = 16, audioFormat: 'pcm' | 'float' = 'pcm', sampleRate: number = SAMPLE_RATE): Buffer {
   return buildWavBuffer(
-    { audioFormat, channels: 1, sampleRate: SAMPLE_RATE, bitsPerSample, frames: samples.length },
+    { audioFormat, channels: 1, sampleRate, bitsPerSample, frames: samples.length },
     samples
   )
 }
 
 /** The standard NAM v3 input: blips at 10.5 s and 11.5 s inside 190 s of near-silence. */
-function buildV3LikeInput(delaySamples: number, responseLength = 4800): { input: Float32Array; output: Float32Array; measuredDelay: number } {
-  const frames = 190 * SAMPLE_RATE
+function buildV3LikeInput(delaySamples: number, responseLength = 4800, sampleRate: number = SAMPLE_RATE): { input: Float32Array; output: Float32Array; measuredDelay: number } {
+  const frames = 190 * sampleRate
   const input = new Float32Array(frames)
   const output = new Float32Array(frames)
-  const blips = [Math.round(10.5 * SAMPLE_RATE), Math.round(11.5 * SAMPLE_RATE)]
+  const blips = [Math.round(10.5 * sampleRate), Math.round(11.5 * sampleRate)]
   let measuredDelay = 0
   for (const blip of blips) {
     input[blip] = 0.99
@@ -43,12 +43,12 @@ function buildV3LikeInput(delaySamples: number, responseLength = 4800): { input:
   return { input, output, measuredDelay }
 }
 
-function writePairToTemp(input: Float32Array, output: Float32Array): { inputPath: string; outputPath: string; cleanup: () => void } {
+function writePairToTemp(input: Float32Array, output: Float32Array, sampleRate: number = SAMPLE_RATE): { inputPath: string; outputPath: string; cleanup: () => void } {
   const dir = mkdtempSync(join(tmpdir(), 'nam-bot-latency-'))
   const inputPath = join(dir, 'input.wav')
   const outputPath = join(dir, 'output.wav')
-  writeFileSync(inputPath, buildMonoWav(input, 24))
-  writeFileSync(outputPath, buildMonoWav(output, 24))
+  writeFileSync(inputPath, buildMonoWav(input, 24, 'pcm', sampleRate))
+  writeFileSync(outputPath, buildMonoWav(output, 24, 'pcm', sampleRate))
   return { inputPath, outputPath, cleanup: () => rmSync(dir, { recursive: true, force: true }) }
 }
 
@@ -175,6 +175,52 @@ describe('analyzeWavLatencySync', () => {
       expect(result.ok).toBe(true)
       expect(result.inputVersion).toBe('v3.0.0')
       expect(result.recommendedLatency).toBe(511)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects non-48 kHz captures by default and suggests updating the trainer', () => {
+    const pair = buildV3LikeInput(2048, 4800, 96_000)
+    const { inputPath, outputPath, cleanup } = writePairToTemp(pair.input, pair.output, 96_000)
+    try {
+      const result = analyzeWavLatencySync(inputPath, outputPath)
+      expect(result.ok).toBe(false)
+      expect(result.errorMessage).toContain('96000 Hz')
+      expect(result.errorMessage).toContain('v0.6.0')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('analyzes a 96 kHz capture when the trainer accepts any sample rate', () => {
+    // nam-cpu-trainer v0.6.0+ trains at the capture's own rate: the blip
+    // positions scale with the sample rate, so the same seconds-based
+    // analysis works at 96 kHz.
+    const delaySamples = 2048
+    const pair = buildV3LikeInput(delaySamples, 4800, 96_000)
+    const { inputPath, outputPath, cleanup } = writePairToTemp(pair.input, pair.output, 96_000)
+    try {
+      const result = analyzeWavLatencySync(inputPath, outputPath, { sampleRatePolicy: 'any' })
+      expect(result.ok).toBe(true)
+      expect(result.inputVersion).toBe('v3.0.0')
+      expect(result.recommendedLatency).toBe(delaySamples - 1)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('rejects mismatched input and output sample rates under the any-rate policy', () => {
+    const pair = buildV3LikeInput(512)
+    const dir = mkdtempSync(join(tmpdir(), 'nam-bot-latency-mixed-'))
+    const inputPath = join(dir, 'input.wav')
+    const outputPath = join(dir, 'output.wav')
+    writeFileSync(inputPath, buildMonoWav(pair.input, 24, 'pcm', 48_000))
+    writeFileSync(outputPath, buildMonoWav(pair.output, 24, 'pcm', 44_100))
+    try {
+      const result = analyzeWavLatencySync(inputPath, outputPath, { sampleRatePolicy: 'any' })
+      expect(result.ok).toBe(false)
+      expect(result.errorMessage).toContain('both must share one sample rate')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

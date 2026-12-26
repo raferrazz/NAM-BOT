@@ -1,6 +1,6 @@
 # Train on Google Colab
 
-> **In development.** Colab training is built into the app but is not in a released version of NAM-BOT. See [what has been verified against real Colab](#verified-against-real-colab) and what has not.
+> **Fork note.** Colab training shipped with the original NAM-BOT's 0.8.0 and is built into this fork. Sign-in needs a Google OAuth client: release builds embed one when built with the `MAIN_VITE_COLAB_OAUTH_*` secrets, and local runs can point `NAM_BOT_COLAB_OAUTH_CLIENT_FILE` at a client JSON from Google Cloud Console. See [what has been verified against real Colab](#verified-against-real-colab).
 
 NAM-BOT can train a job on a Google GPU instead of your computer. It signs in to your Google account, asks Colab for a GPU, uploads the audio, trains, downloads the model into your output folder and gives the GPU back. You do not open Colab or a notebook.
 

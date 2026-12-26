@@ -32,7 +32,7 @@ For **Auto convergence**, the progress percentage measures how much of the maxim
 
 If a run stops responding, the card can offer **Force Stop**. Stop controls disappear during finalization while NAM-BOT finishes processing the model. Action errors appear on the card; an error from a stop choice appears above the active runs.
 
-## Google Colab session (in development)
+## Google Colab session
 
 The **Google Colab** tile is always in the Diagnostics summary. **Not connected** is normal if you train locally. Select **Set up Colab** to open Settings. When connected, the tile shows the plan and session state, including the assigned GPU when known. Open Diagnostics for account and session details.
 

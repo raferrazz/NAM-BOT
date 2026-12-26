@@ -151,8 +151,16 @@ export function measureBlipDelay(output: WavData, blipPosition: number, lookahea
  * Recommend a latency (in samples) for the capture pair. Mirrors the standard
  * NAM trainer's calibration: the measured delay minus one sample, floor 0,
  * because a leftover sample is harmless but a missing one harms the fit.
+ *
+ * The blip positions scale with the capture's sample rate, so analysis works
+ * at any rate nam-cpu-trainer v0.6.0+ accepts; before that the trainer needs
+ * the classic 48 kHz.
  */
-export function analyzeWavLatencySync(inputPath: string, outputPath: string): LatencyAnalysisResult {
+export function analyzeWavLatencySync(
+  inputPath: string,
+  outputPath: string,
+  options: { sampleRatePolicy?: 'nam-only' | 'any' } = {}
+): LatencyAnalysisResult {
   let input: WavData
   let output: WavData
   try {
@@ -169,9 +177,12 @@ export function analyzeWavLatencySync(inputPath: string, outputPath: string): La
     if (wav.channels !== 1) {
       return createFailed(`The ${label} WAV file has ${wav.channels} channels; latency analysis needs mono audio.`)
     }
-    if (wav.sampleRate !== NAM_SAMPLE_RATE) {
-      return createFailed(`The ${label} WAV file is ${wav.sampleRate} Hz; latency analysis needs ${NAM_SAMPLE_RATE} Hz.`)
+    if (options.sampleRatePolicy !== 'any' && wav.sampleRate !== NAM_SAMPLE_RATE) {
+      return createFailed(`The ${label} WAV file is ${wav.sampleRate} Hz; this nam-cpu-trainer needs ${NAM_SAMPLE_RATE} Hz. Update the trainer to v0.6.0 or newer to train at the capture's own rate.`)
     }
+  }
+  if (options.sampleRatePolicy === 'any' && input.sampleRate !== output.sampleRate) {
+    return createFailed(`The input WAV file is ${input.sampleRate} Hz but the output WAV file is ${output.sampleRate} Hz; both must share one sample rate.`)
   }
 
   const detected = detectInputVersion(input)
@@ -225,9 +236,14 @@ export function analyzeWavLatencySync(inputPath: string, outputPath: string): La
 }
 
 /** Async wrapper matching how the queue manager calls the Conda analyzer. */
-export async function analyzeWavLatency(inputPath: string, outputPath: string, signal?: AbortSignal): Promise<LatencyAnalysisResult> {
+export async function analyzeWavLatency(
+  inputPath: string,
+  outputPath: string,
+  signal?: AbortSignal,
+  options?: { sampleRatePolicy?: 'nam-only' | 'any' }
+): Promise<LatencyAnalysisResult> {
   signal?.throwIfAborted()
-  const result = analyzeWavLatencySync(inputPath, outputPath)
+  const result = analyzeWavLatencySync(inputPath, outputPath, options)
   signal?.throwIfAborted()
   return result
 }

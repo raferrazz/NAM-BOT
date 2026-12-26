@@ -1,6 +1,7 @@
 import { useEffect, type JSX } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ReportFact, TrainingReportData } from '../../shared/training-report'
+import ErrorBoundary from '../components/ErrorBoundary'
 import NamBotWordmark from '../components/NamBotWordmark'
 import EsrHistoryChart from '../features/jobs/EsrHistoryChart'
 import { getEsrSeriesColor } from '../features/jobs/esr-chart-data'
@@ -102,6 +103,32 @@ const payload = document.getElementById('training-report-data')
 const root = document.getElementById('root')
 if (payload && root) {
   // This payload is emitted exclusively by our typed, allowlisted report builder.
-  const data: TrainingReportData = JSON.parse(payload.textContent ?? '{}')
-  createRoot(root).render(<TrainingReport data={data} image={document.documentElement.dataset.reportFormat === 'png'} />)
+  try {
+    const data: TrainingReportData = JSON.parse(payload.textContent ?? '{}')
+    createRoot(root).render(
+      <ErrorBoundary label="Training report">
+        <TrainingReport data={data} image={document.documentElement.dataset.reportFormat === 'png'} />
+      </ErrorBoundary>
+    )
+  } catch (error) {
+    // A truncated or corrupt payload used to render a blank window (and a
+    // blank exported PNG); show what happened instead.
+    const message = error instanceof Error ? error.message : String(error)
+    createRoot(root).render(
+      <article className="training-report">
+        <header className="report-brand">
+          <NamBotWordmark animated={false} />
+          <span className="runtime-detail-label">Training report</span>
+        </header>
+        <section className="job-card report-card" role="alert">
+          <h1 className="ui-text-title">The report data could not be read</h1>
+          <p className="ui-text-secondary">{message}</p>
+          <p className="ui-text-secondary">Re-export the report from the finished job to generate fresh data.</p>
+        </section>
+      </article>
+    )
+    window.dispatchEvent(new ErrorEvent('error', {
+      message: `[Training report] The report payload could not be read: ${message}`
+    }))
+  }
 }
