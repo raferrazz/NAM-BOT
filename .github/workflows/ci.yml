@@ -63,7 +63,7 @@ jobs:
 
   build-macos:
     name: Build macOS App
-    runs-on: macos-15
+    runs-on: macos-latest
     needs: quality
 
     steps:

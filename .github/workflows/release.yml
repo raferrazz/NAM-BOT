@@ -99,7 +99,7 @@ jobs:
 
   release-macos:
     name: Package macOS Release
-    runs-on: macos-15
+    runs-on: macos-latest
     needs: quality
 
     steps:
